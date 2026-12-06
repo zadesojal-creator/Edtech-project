@@ -1,0 +1,61 @@
+from functools import lru_cache
+from typing import List
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    APP_NAME: str = "SkillBridge AI – Profile Verification Agent"
+    APP_VERSION: str = "1.0.0"
+    ENVIRONMENT: str = "development"
+
+    # Database: defaults to local SQLite; use postgresql+psycopg://... for Supabase
+    DATABASE_URL: str = "sqlite:///./skillbridge.db"
+
+    # Auth & JWT
+    JWT_SECRET_KEY: str = "dev-only-change-in-production-skillbridge-secret-key-2026"
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
+
+    # CORS
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    # Optional external API credentials (never exposed to frontend)
+    GITHUB_TOKEN: str = ""
+    KAGGLE_USERNAME: str = ""
+    KAGGLE_KEY: str = ""
+    GEMINI_API_KEY: str = ""
+
+    # Verification runtime limits (free-tier friendly)
+    MAX_CONCURRENT_VERIFICATIONS: int = 4
+    HTTP_TIMEOUT_SECONDS: float = 10.0
+    MAX_RESPONSE_BYTES: int = 2_097_152  # 2 MB
+    EVIDENCE_CACHE_TTL_SECONDS: int = 900  # 15 min
+    ENABLE_DEMO_SEED: bool = True
+
+    # Resume upload & private storage configuration
+    MAX_RESUME_BYTES: int = 5_242_880  # 5 MB
+    SUPABASE_URL: str = ""
+    SUPABASE_SERVICE_KEY: str = ""
+    SUPABASE_RESUME_BUCKET: str = "private-resumes"
+
+    # Isolated code execution configuration
+    CODE_EXECUTION_PROVIDER: str = "auto"  # auto | external_api | subprocess_sandbox | disabled
+    CODE_EXECUTION_API_URL: str = ""
+    CODE_EXECUTION_API_KEY: str = ""
+    CODE_COMPILE_TIMEOUT_SECONDS: float = 8.0
+    CODE_RUN_MAX_MEMORY_MB: int = 256
+
+    @property
+    def cors_origin_list(self) -> List[str]:
+        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

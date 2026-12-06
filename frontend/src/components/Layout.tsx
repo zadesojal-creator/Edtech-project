@@ -1,0 +1,178 @@
+import React from 'react';
+import {
+  Activity,
+  Award,
+  BookOpen,
+  Briefcase,
+  ClipboardCheck,
+  Cpu,
+  FileBarChart2,
+  FileText,
+  FolderGit2,
+  LayoutDashboard,
+  LogOut,
+  PlusCircle,
+  Shield,
+  Sliders,
+  Users,
+} from 'lucide-react';
+import type { UserProfile } from '../types/verification';
+
+export type NavTab =
+  | 'overview'
+  | 'add-profiles'
+  | 'progress'
+  | 'profile-detail'
+  | 'consolidated-report'
+  | 'skills-overview'
+  | 'skill-detail'
+  | 'resume-profile'
+  | 'projects-github'
+  | 'skill-report'
+  | 'skill-gap'
+  | 'learning-path'
+  | 'assessments'
+  | 'eligibility'
+  | 'admin-dashboard'
+  | 'recruiter-portal';
+
+interface LayoutProps {
+  user: UserProfile;
+  activeTab: NavTab;
+  onNavigate: (tab: NavTab) => void;
+  onLogout: () => void;
+  children: React.ReactNode;
+}
+
+export function Layout({ user, activeTab, onNavigate, onLogout, children }: LayoutProps) {
+  const studentLinks: Array<{ id: NavTab; label: string; group: string; icon: React.ReactNode }> = [
+    { id: 'overview', label: 'Verification Overview', group: 'Profile Verification', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: 'add-profiles', label: 'Add External Profiles', group: 'Profile Verification', icon: <PlusCircle className="w-4 h-4" /> },
+    { id: 'progress', label: 'Verification Progress', group: 'Profile Verification', icon: <Activity className="w-4 h-4" /> },
+    { id: 'consolidated-report', label: 'Consolidated Report', group: 'Profile Verification', icon: <FileBarChart2 className="w-4 h-4" /> },
+    { id: 'skills-overview', label: 'Skill Profile Overview', group: 'Skill Profiling', icon: <Cpu className="w-4 h-4" /> },
+    { id: 'resume-profile', label: 'Resume & Background', group: 'Skill Profiling', icon: <FileText className="w-4 h-4" /> },
+    { id: 'projects-github', label: 'Projects & GitHub', group: 'Skill Profiling', icon: <FolderGit2 className="w-4 h-4" /> },
+    { id: 'skill-report', label: 'Skill Profile Report', group: 'Skill Profiling', icon: <Award className="w-4 h-4" /> },
+    { id: 'skill-gap', label: 'Skill Gap Analysis', group: 'Gap & Readiness', icon: <Sliders className="w-4 h-4" /> },
+    { id: 'learning-path', label: 'Learning Path', group: 'Gap & Readiness', icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'assessments', label: 'Assessments & Interview', group: 'Gap & Readiness', icon: <ClipboardCheck className="w-4 h-4" /> },
+    { id: 'eligibility', label: 'Placement Eligibility', group: 'Gap & Readiness', icon: <Briefcase className="w-4 h-4" /> },
+  ];
+
+  const adminLinks: Array<{ id: NavTab; label: string; group?: string; icon: React.ReactNode }> = [
+    { id: 'admin-dashboard', label: 'T&P Verification Console', icon: <Sliders className="w-4 h-4" /> },
+  ];
+
+  const recruiterLinks: Array<{ id: NavTab; label: string; group?: string; icon: React.ReactNode }> = [
+    { id: 'recruiter-portal', label: 'Verified Talent Showcase', icon: <Users className="w-4 h-4" /> },
+  ];
+
+  const links =
+    user.role === 'student'
+      ? studentLinks
+      : user.role === 'tnp_admin'
+      ? adminLinks
+      : recruiterLinks;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <Shield className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-slate-900 tracking-tight">SkillBridge AI</span>
+              <span className="hidden sm:inline-flex text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                Placement Intelligence
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">
+              {user.institution_name || user.institution_code || 'Placement Intelligence Platform'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <div className="text-right hidden sm:block">
+            <p className="text-sm font-semibold text-slate-800">{user.full_name}</p>
+            <p className="text-xs text-slate-500 capitalize">
+              {user.role.replace('_', ' ')} • {user.email}
+            </p>
+          </div>
+          <button
+            onClick={onLogout}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition"
+          >
+            <LogOut className="w-4 h-4" />
+            <span className="hidden sm:inline">Sign Out</span>
+          </button>
+        </div>
+      </header>
+
+      {user.is_synthetic_demo && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-center text-xs font-medium text-amber-800">
+          Synthetic Demonstration Environment — Sample profiles are clearly labeled and never represent real student verifications.
+        </div>
+      )}
+
+      <div className="flex-1 flex max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 gap-6">
+        {/* Sidebar Navigation */}
+        <aside className="hidden md:flex flex-col w-60 shrink-0 gap-1">
+          {links.map((item, idx) => {
+            const showGroup = item.group && (idx === 0 || links[idx - 1].group !== item.group);
+            const active =
+              activeTab === item.id ||
+              (item.id === 'overview' && activeTab === 'profile-detail') ||
+              (item.id === 'skills-overview' && activeTab === 'skill-detail');
+            return (
+              <React.Fragment key={item.id}>
+                {showGroup && (
+                  <p className="px-3.5 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    {item.group}
+                  </p>
+                )}
+                <button
+                  onClick={() => onNavigate(item.id)}
+                  className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-left ${
+                    active
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-white hover:text-slate-900 hover:shadow-xs'
+                  }`}
+                >
+                  {item.icon}
+                  {item.label}
+                </button>
+              </React.Fragment>
+            );
+          })}
+        </aside>
+
+        {/* Mobile Nav */}
+        <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 flex justify-around py-2 px-2">
+          {links.map((item) => {
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => onNavigate(item.id)}
+                className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[11px] font-medium ${
+                  active ? 'text-indigo-600' : 'text-slate-500'
+                }`}
+              >
+                {item.icon}
+                <span className="truncate max-w-[80px]">{item.label.split(' ')[0]}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Main Content */}
+        <main className="flex-1 min-w-0 pb-16 md:pb-6">{children}</main>
+      </div>
+    </div>
+  );
+}

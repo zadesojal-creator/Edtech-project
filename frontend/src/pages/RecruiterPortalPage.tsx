@@ -1,7 +1,33 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Lock, ShieldCheck, Users } from 'lucide-react';
+import {
+  BarChart3,
+  Bell,
+  Briefcase,
+  Building2,
+  ClipboardCheck,
+  ExternalLink,
+  LayoutDashboard,
+  Lock,
+  Search,
+  ShieldCheck,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 import { apiRequest } from '../api/client';
+import type { NavTab } from '../components/Layout';
 import { PlatformBadge } from '../components/PlatformBadge';
+import { RecruiterDriveWorkspace } from '../components/RecruiterDriveWorkspace';
+import {
+  RecruiterAnalyticsTab,
+  RecruiterFeedbackTab,
+} from '../components/recruiter/RecruiterAnalyticsAndFeedbackTab';
+import { RecruiterCandidateDiscoveryTab } from '../components/recruiter/RecruiterCandidateDiscoveryTab';
+import { RecruiterOverviewTab } from '../components/recruiter/RecruiterOverviewTab';
+import {
+  RecruiterAccountTab,
+  RecruiterCompaniesTab,
+  RecruiterNotificationsTab,
+} from '../components/recruiter/RecruiterPortalAuxTabs';
 import { ShowcaseBadge, StatusBadge } from '../components/StatusBadge';
 
 interface RecruiterStudentSummary {
@@ -64,7 +90,18 @@ interface DriveEligibleResponse {
   count: number;
 }
 
-export function RecruiterPortalPage() {
+interface RecruiterPortalPageProps {
+  activeSection?: NavTab;
+  onNavigate?: (tab: NavTab) => void;
+}
+
+export function RecruiterPortalPage({ activeSection = 'recruiter-portal', onNavigate }: RecruiterPortalPageProps) {
+  const [localTab, setLocalTab] = useState<NavTab>(activeSection);
+  const currentTab = onNavigate ? activeSection : localTab;
+  const setTab = (t: NavTab) => {
+    setLocalTab(t);
+    onNavigate?.(t);
+  };
   const [students, setStudents] = useState<RecruiterStudentSummary[]>([]);
   const [selected, setSelected] = useState<RecruiterStudentProfilesResponse | null>(null);
   const [drives, setDrives] = useState<Array<{ id: string; company_name: string; role_title: string; active_version: number }>>([]);
@@ -83,7 +120,7 @@ export function RecruiterPortalPage() {
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load candidates.'))
       .finally(() => setLoading(false));
 
-    apiRequest<{ drives: Array<{ id: string; company_name: string; role_title: string; active_version: number }> }>('/api/eligibility/drives')
+    apiRequest<{ drives: Array<{ id: string; company_name: string; role_title: string; active_version: number }> }>('/api/recruiter/drives')
       .then((res) => {
         setDrives(res.drives || []);
         if (res.drives?.length) {
@@ -107,16 +144,56 @@ export function RecruiterPortalPage() {
     }
   }
 
+  const quickTabs: Array<{ id: NavTab; label: string; icon: React.ReactNode }> = [
+    { id: 'recruiter-portal', label: 'Overview', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
+    { id: 'recruiter-companies', label: 'Companies', icon: <Building2 className="w-3.5 h-3.5" /> },
+    { id: 'recruiter-drives', label: 'Drives & Pipeline', icon: <Briefcase className="w-3.5 h-3.5" /> },
+    { id: 'recruiter-discovery', label: 'Discover & Compare', icon: <Search className="w-3.5 h-3.5" /> },
+    { id: 'recruiter-feedback', label: 'Feedback', icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
+    { id: 'recruiter-analytics', label: 'Analytics', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+    { id: 'recruiter-notifications', label: 'Alerts', icon: <Bell className="w-3.5 h-3.5" /> },
+    { id: 'recruiter-showcase', label: 'Talent Showcase', icon: <ShieldCheck className="w-3.5 h-3.5" /> },
+    { id: 'recruiter-account', label: 'Account', icon: <UserCheck className="w-3.5 h-3.5" /> },
+  ];
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-          Verified Talent Showcase
-        </h1>
-        <p className="text-sm text-slate-500 mt-0.5">
-          Recruiters see only profiles cleared by backend showcase policies. Unverified, failed, or review-pending accounts are withheld.
-        </p>
+      <div className="flex flex-col gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            Recruiter Portal Workspace
+          </h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Company-isolated hiring workspace integrated with Eligibility, Skill Profiling, Multi-Platform Verification, Assessments, and Drive Management.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {quickTabs.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                currentTab === t.id
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {t.icon} {t.label}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {currentTab === 'recruiter-portal' && <RecruiterOverviewTab />}
+      {currentTab === 'recruiter-companies' && <RecruiterCompaniesTab />}
+      {currentTab === 'recruiter-drives' && <RecruiterDriveWorkspace />}
+      {currentTab === 'recruiter-discovery' && <RecruiterCandidateDiscoveryTab />}
+      {currentTab === 'recruiter-feedback' && <RecruiterFeedbackTab />}
+      {currentTab === 'recruiter-analytics' && <RecruiterAnalyticsTab />}
+      {currentTab === 'recruiter-notifications' && <RecruiterNotificationsTab />}
+      {currentTab === 'recruiter-account' && <RecruiterAccountTab />}
+      {currentTab === 'recruiter-showcase' && (
+        <>
 
       <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2.5">
         <Lock className="w-4 h-4 shrink-0" />
@@ -288,6 +365,8 @@ export function RecruiterPortalPage() {
             </div>
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

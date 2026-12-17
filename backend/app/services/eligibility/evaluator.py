@@ -460,7 +460,7 @@ def evaluate_student_for_drive(
 
     facts = collect_student_eligibility_facts(db, student)
     now = _utcnow()
-    is_closed = drive.drive_status == "CLOSED" or (
+    is_closed = drive.drive_status in {"CLOSED", "APPLICATION_CLOSED", "CANCELLED", "ARCHIVED", "COMPLETED"} or (
         drive.application_deadline is not None and now > _as_utc(drive.application_deadline)
     )
 

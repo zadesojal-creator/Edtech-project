@@ -2,8 +2,11 @@ import React from 'react';
 import {
   Activity,
   Award,
+  BarChart3,
+  Bell,
   BookOpen,
   Briefcase,
+  Building2,
   ClipboardCheck,
   Cpu,
   FileBarChart2,
@@ -12,8 +15,10 @@ import {
   LayoutDashboard,
   LogOut,
   PlusCircle,
+  Search,
   Shield,
   Sliders,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import type { UserProfile } from '../types/verification';
@@ -33,8 +38,17 @@ export type NavTab =
   | 'learning-path'
   | 'assessments'
   | 'eligibility'
+  | 'placement-hub'
   | 'admin-dashboard'
-  | 'recruiter-portal';
+  | 'recruiter-portal'
+  | 'recruiter-companies'
+  | 'recruiter-drives'
+  | 'recruiter-discovery'
+  | 'recruiter-feedback'
+  | 'recruiter-analytics'
+  | 'recruiter-notifications'
+  | 'recruiter-account'
+  | 'recruiter-showcase';
 
 interface LayoutProps {
   user: UserProfile;
@@ -58,6 +72,7 @@ export function Layout({ user, activeTab, onNavigate, onLogout, children }: Layo
     { id: 'learning-path', label: 'Learning Path', group: 'Gap & Readiness', icon: <BookOpen className="w-4 h-4" /> },
     { id: 'assessments', label: 'Assessments & Interview', group: 'Gap & Readiness', icon: <ClipboardCheck className="w-4 h-4" /> },
     { id: 'eligibility', label: 'Placement Eligibility', group: 'Gap & Readiness', icon: <Briefcase className="w-4 h-4" /> },
+    { id: 'placement-hub', label: 'Placement Drives & Offers', group: 'Gap & Readiness', icon: <Award className="w-4 h-4" /> },
   ];
 
   const adminLinks: Array<{ id: NavTab; label: string; group?: string; icon: React.ReactNode }> = [
@@ -65,7 +80,15 @@ export function Layout({ user, activeTab, onNavigate, onLogout, children }: Layo
   ];
 
   const recruiterLinks: Array<{ id: NavTab; label: string; group?: string; icon: React.ReactNode }> = [
-    { id: 'recruiter-portal', label: 'Verified Talent Showcase', icon: <Users className="w-4 h-4" /> },
+    { id: 'recruiter-portal', label: 'Recruiter Overview', group: 'Workspace', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: 'recruiter-companies', label: 'Companies', group: 'Workspace', icon: <Building2 className="w-4 h-4" /> },
+    { id: 'recruiter-drives', label: 'Drives, Interviews & Offers', group: 'Hiring Pipeline', icon: <Briefcase className="w-4 h-4" /> },
+    { id: 'recruiter-discovery', label: 'Candidate Discovery & Compare', group: 'Hiring Pipeline', icon: <Search className="w-4 h-4" /> },
+    { id: 'recruiter-feedback', label: 'Interview Feedback', group: 'Hiring Pipeline', icon: <ClipboardCheck className="w-4 h-4" /> },
+    { id: 'recruiter-analytics', label: 'Recruitment Analytics', group: 'Insights & Alerts', icon: <BarChart3 className="w-4 h-4" /> },
+    { id: 'recruiter-notifications', label: 'Notifications', group: 'Insights & Alerts', icon: <Bell className="w-4 h-4" /> },
+    { id: 'recruiter-showcase', label: 'Verified Talent Showcase', group: 'Governance', icon: <Users className="w-4 h-4" /> },
+    { id: 'recruiter-account', label: 'Account Settings', group: 'Governance', icon: <UserCheck className="w-4 h-4" /> },
   ];
 
   const links =

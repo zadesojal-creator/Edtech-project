@@ -160,6 +160,8 @@ def upsert_student_skill_profile(
     prof.competitions = payload.competitions
     prof.portfolio_links = payload.portfolio_links
     prof.consent_external_analysis = payload.consent_external_analysis
+    if payload.share_learning_with_recruiters is not None:
+        prof.share_learning_with_recruiters = payload.share_learning_with_recruiters
 
     if payload.academic_details is not None:
         acad = (
@@ -281,6 +283,7 @@ def get_student_skill_profile(
             "competitions": prof.competitions,
             "portfolio_links": prof.portfolio_links,
             "consent_external_analysis": prof.consent_external_analysis,
+            "share_learning_with_recruiters": prof.share_learning_with_recruiters,
         },
         "academic_details": {
             "college_name": acad.college_name if acad else (current_user.institution.name if current_user.institution else None),

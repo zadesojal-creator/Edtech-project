@@ -17,6 +17,7 @@ import { SkillOverviewPage } from './pages/SkillOverviewPage';
 import { SkillReportPage } from './pages/SkillReportPage';
 import { StudentEligibilityPage } from './pages/StudentEligibilityPage';
 import { StudentOverviewPage } from './pages/StudentOverviewPage';
+import { StudentPlacementPage } from './pages/StudentPlacementPage';
 import { VerificationProgressPage } from './pages/VerificationProgressPage';
 import type { StudentSkillProfileData } from './types/skills';
 import type { StudentPlatformProfile, UserProfile } from './types/verification';
@@ -250,12 +251,16 @@ export default function App() {
           )}
 
           {activeTab === 'eligibility' && <StudentEligibilityPage />}
+
+          {activeTab === 'placement-hub' && <StudentPlacementPage />}
         </>
       )}
 
       {user.role === 'tnp_admin' && <AdminDashboardPage />}
 
-      {user.role === 'recruiter' && <RecruiterPortalPage />}
+      {user.role === 'recruiter' && (
+        <RecruiterPortalPage activeSection={activeTab} onNavigate={setActiveTab} />
+      )}
     </Layout>
   );
 }

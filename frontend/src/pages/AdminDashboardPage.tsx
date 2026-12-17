@@ -18,6 +18,7 @@ import { apiRequest } from '../api/client';
 import { CohortGapAnalyticsPanel } from '../components/CohortGapAnalyticsPanel';
 import { CohortLearningAnalyticsPanel } from '../components/CohortLearningAnalyticsPanel';
 import { EligibilityAdminPanel } from '../components/EligibilityAdminPanel';
+import { PlacementDriveManagementAdminPanel } from '../components/PlacementDriveManagementAdminPanel';
 import { QuestionBankPanel } from '../components/QuestionBankPanel';
 import { PlatformBadge } from '../components/PlatformBadge';
 import { ShowcaseBadge, StatusBadge } from '../components/StatusBadge';
@@ -96,7 +97,7 @@ interface IntegrationItem {
   last_checked_at: string | null;
 }
 
-type AdminTab = 'records' | 'reviews' | 'thresholds' | 'audit' | 'health' | 'cohort-gaps' | 'cohort-learning' | 'question-bank' | 'placement-eligibility';
+type AdminTab = 'records' | 'reviews' | 'thresholds' | 'audit' | 'health' | 'cohort-gaps' | 'cohort-learning' | 'question-bank' | 'placement-eligibility' | 'drive-management';
 
 export function AdminDashboardPage() {
   const [tab, setTab] = useState<AdminTab>('records');
@@ -254,6 +255,7 @@ export function AdminDashboardPage() {
           { id: 'cohort-learning', label: 'Cohort Learning', icon: <BookOpen className="w-4 h-4" /> },
           { id: 'question-bank', label: 'Question Bank & Assessments', icon: <Database className="w-4 h-4" /> },
           { id: 'placement-eligibility', label: 'Placement Eligibility', icon: <Briefcase className="w-4 h-4" /> },
+          { id: 'drive-management', label: 'Drive Management & Stats', icon: <BarChart3 className="w-4 h-4" /> },
         ].map((item) => (
           <button
             key={item.id}
@@ -663,6 +665,9 @@ export function AdminDashboardPage() {
 
       {/* Tab 9: Placement Eligibility Management */}
       {tab === 'placement-eligibility' && <EligibilityAdminPanel />}
+
+      {/* Tab 10: Placement Drive Management & Stats */}
+      {tab === 'drive-management' && <PlacementDriveManagementAdminPanel />}
 
       {/* Review Decision Modal */}
       {reviewTarget && (

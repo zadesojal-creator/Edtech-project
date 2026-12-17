@@ -56,6 +56,7 @@ class StudentProfile(Base):
     portfolio_links: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     completeness_percentage: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     consent_external_analysis: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    share_learning_with_recruiters: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_synthetic_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)

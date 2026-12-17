@@ -2,6 +2,11 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
+from app.models.drive_management_models import (
+    CompanyContact,
+    CompanyRecruiterMembership,
+    RecruiterAccount,
+)
 from app.models.entities import (
     Institution,
     PlatformIntegration,
@@ -150,6 +155,67 @@ def _seed_demo_skill_profile(db: Session, student1: User, inst_name: str, gh_acc
     run_skill_extraction_pipeline(db, student1)
 
 
+def _ensure_demo_recruiter_company(db: Session, recruiter: User, inst_id: str, tnp_admin_id: str | None, now: datetime) -> None:
+    from app.models.gap_models import Company
+
+    if db.query(CompanyRecruiterMembership).filter(CompanyRecruiterMembership.user_id == recruiter.id).first():
+        return
+    comp = db.query(Company).filter(Company.id == "comp-demo-acme").first()
+    if comp is None:
+        comp = Company(
+            id="comp-demo-acme",
+            institution_id=inst_id,
+            name="Acme Cloud Corp (Demo)",
+            industry="Enterprise Cloud & AI",
+            website_url="https://acmecorp.example",
+            careers_url="https://acmecorp.example/careers",
+            description="Synthetic demonstration company workspace for campus recruiting evaluation.",
+            location="Bengaluru",
+            contact_email="campus@acmecorp.example",
+            verification_status="VERIFIED",
+            is_active=True,
+            verified_by_user_id=tnp_admin_id,
+            verified_at=now,
+        )
+        db.add(comp)
+        db.flush()
+    if not db.query(CompanyContact).filter(CompanyContact.company_id == comp.id).first():
+        db.add(
+            CompanyContact(
+                company_id=comp.id,
+                name=recruiter.full_name,
+                email=recruiter.email,
+                designation="Lead Campus Recruiter",
+                is_primary=True,
+            )
+        )
+    if not db.query(RecruiterAccount).filter(RecruiterAccount.user_id == recruiter.id).first():
+        db.add(
+            RecruiterAccount(
+                institution_id=inst_id,
+                user_id=recruiter.id,
+                invited_by_user_id=tnp_admin_id,
+                invitation_status="ACTIVE",
+                title="Lead Campus Recruiter",
+                is_active=True,
+            )
+        )
+    db.add(
+        CompanyRecruiterMembership(
+            institution_id=inst_id,
+            company_id=comp.id,
+            user_id=recruiter.id,
+            role_in_company="ADMIN_RECRUITER",
+            can_manage_drives=True,
+            can_shortlist=True,
+            can_schedule_interviews=True,
+            can_release_offers=True,
+            is_active=True,
+        )
+    )
+    db.flush()
+
+
 def seed_demo_data(db: Session) -> None:
     """
     Create clearly labeled synthetic demonstration accounts and profiles if empty.
@@ -162,7 +228,10 @@ def seed_demo_data(db: Session) -> None:
         s1 = db.query(User).filter(User.id == "user-student-1").first()
         if s1:
             _seed_demo_skill_profile(db, s1, existing_inst.name, "prof-demo-gh")
-            db.commit()
+        r1 = db.query(User).filter(User.id == "user-recruiter-1").first()
+        if r1:
+            _ensure_demo_recruiter_company(db, r1, r1.institution_id, "user-tnp-1", datetime.now(timezone.utc))
+        db.commit()
         return
 
     now = datetime.now(timezone.utc)
@@ -248,6 +317,7 @@ def seed_demo_data(db: Session) -> None:
     )
     db.add_all([student1, student2, tnp_admin, recruiter])
     db.flush()
+    _ensure_demo_recruiter_company(db, recruiter, inst_a.id, tnp_admin.id, now)
 
     # Synthetic multi-platform profiles for student1 demonstrating independent statuses & showcase control
     gh_acc = StudentPlatformAccount(

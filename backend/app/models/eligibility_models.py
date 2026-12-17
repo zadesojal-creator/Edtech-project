@@ -9,6 +9,7 @@ from sqlalchemy import (
     JSON,
     String,
     Text,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
@@ -33,11 +34,29 @@ class PlacementDrive(Base):
     job_description_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("job_descriptions.id", ondelete="SET NULL"), nullable=True
     )
+    company_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("companies.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     title: Mapped[str] = mapped_column(String(240), nullable=False)
     company_name: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     role_title: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    job_location: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    work_mode: Mapped[str | None] = mapped_column(String(32), nullable=True)  # ONSITE | HYBRID | REMOTE
+    employment_type: Mapped[str | None] = mapped_column(String(32), nullable=True)  # FULL_TIME | INTERNSHIP | INTERN_TO_FTE
+    opportunity_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    eligible_batches: Mapped[list] = mapped_column(JSON, default=list, server_default="[]", nullable=False)
+    eligible_branches: Mapped[list] = mapped_column(JSON, default=list, server_default="[]", nullable=False)
+    required_skills: Mapped[list] = mapped_column(JSON, default=list, server_default="[]", nullable=False)
+    compensation_range: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    openings_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    application_open_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     application_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    drive_schedule: Mapped[str | None] = mapped_column(Text, nullable=True)
+    recruiter_contact_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    policy_allow_insufficient_data_apply: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("0"), nullable=False
+    )
     drive_status: Mapped[str] = mapped_column(String(32), default="OPEN", nullable=False, index=True)  # OPEN | CLOSED | DRAFT
     active_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     created_by_user_id: Mapped[str | None] = mapped_column(

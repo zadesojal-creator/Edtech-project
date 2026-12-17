@@ -2,10 +2,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import admin, assessment, auth, eligibility, gap, learning, profiles, recruiter, skills, verification
+from app.api.routes import admin, assessment, auth, eligibility, gap, learning, placement, profiles, recruiter, skills, verification
 from app.core.config import get_settings
 from app.core.database import Base, SessionLocal, engine
-from app.models import assessment_models, eligibility_models, entities, gap_models, learning_models, skill_models  # noqa: F401
+from app.models import assessment_models, drive_management_models, eligibility_models, entities, gap_models, learning_models, recruiter_portal_models, skill_models  # noqa: F401
 from app.seed.demo_data import seed_demo_data
 
 settings = get_settings()
@@ -47,6 +47,7 @@ app.include_router(gap.router)
 app.include_router(learning.router)
 app.include_router(assessment.router)
 app.include_router(eligibility.router)
+app.include_router(placement.router)
 
 
 @app.get("/api/health")

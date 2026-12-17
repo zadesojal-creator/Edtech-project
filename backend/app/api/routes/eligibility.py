@@ -42,6 +42,7 @@ from app.services.eligibility.workflow import (
     review_student_appeal,
     submit_student_appeal,
 )
+from app.services.placement.drive_service import STUDENT_VISIBLE_DRIVE_STATUSES
 
 router = APIRouter(prefix="/api/eligibility", tags=["placement-eligibility"])
 
@@ -119,7 +120,7 @@ def list_placement_drives(
 ):
     q = db.query(PlacementDrive).filter(PlacementDrive.institution_id == current_user.institution_id)
     if current_user.role == "student":
-        q = q.filter(PlacementDrive.drive_status.in_(["OPEN", "CLOSED"]))
+        q = q.filter(PlacementDrive.drive_status.in_(list(STUDENT_VISIBLE_DRIVE_STATUSES)))
     drives = q.order_by(PlacementDrive.created_at.desc()).all()
     return {"drives": [_serialize_drive(d, db) for d in drives]}
 
@@ -329,7 +330,7 @@ def get_student_drives_and_eligibility(
         db.query(PlacementDrive)
         .filter(
             PlacementDrive.institution_id == current_user.institution_id,
-            PlacementDrive.drive_status.in_(["OPEN", "CLOSED"]),
+            PlacementDrive.drive_status.in_(list(STUDENT_VISIBLE_DRIVE_STATUSES)),
         )
         .order_by(PlacementDrive.created_at.desc())
         .all()

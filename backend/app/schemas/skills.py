@@ -38,6 +38,7 @@ class StudentProfileUpsertRequest(BaseModel):
     competitions: list[str] = Field(default_factory=list)
     portfolio_links: list[str] = Field(default_factory=list)
     consent_external_analysis: bool = True
+    share_learning_with_recruiters: bool | None = None
     academic_details: AcademicDetailsInput | None = None
 
 

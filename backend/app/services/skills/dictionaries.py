@@ -66,7 +66,7 @@ CANONICAL_SKILLS: list[CanonicalSkillDef] = [
     CanonicalSkillDef("Next.js", "frontend-development", ("next.js", "nextjs")),
     CanonicalSkillDef("Vue.js", "frontend-development", ("vue", "vue.js", "vuejs")),
     CanonicalSkillDef("Angular", "frontend-development", ("angular", "angularjs")),
-    CanonicalSkillDef("Node.js", "backend-development", ("node.js", "nodejs", "node js")),
+    CanonicalSkillDef("Node.js", "backend-development", ("node.js", "nodejs", "node js", "node")),
     CanonicalSkillDef("Express", "backend-development", ("express", "express.js", "expressjs")),
     CanonicalSkillDef("FastAPI", "backend-development", ("fastapi", "fast api")),
     CanonicalSkillDef("Flask", "backend-development", ("flask",)),

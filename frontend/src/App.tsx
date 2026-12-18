@@ -18,6 +18,7 @@ import { SkillReportPage } from './pages/SkillReportPage';
 import { StudentEligibilityPage } from './pages/StudentEligibilityPage';
 import { StudentOverviewPage } from './pages/StudentOverviewPage';
 import { StudentPlacementPage } from './pages/StudentPlacementPage';
+import { ReportsCredentialsPanel } from './components/credentials/ReportsCredentialsPanel';
 import { VerificationProgressPage } from './pages/VerificationProgressPage';
 import type { StudentSkillProfileData } from './types/skills';
 import type { StudentPlatformProfile, UserProfile } from './types/verification';
@@ -253,10 +254,14 @@ export default function App() {
           {activeTab === 'eligibility' && <StudentEligibilityPage />}
 
           {activeTab === 'placement-hub' && <StudentPlacementPage />}
+
+          {activeTab === 'student-credentials' && (
+            <ReportsCredentialsPanel mode="student" studentId={user.id} />
+          )}
         </>
       )}
 
-      {user.role === 'tnp_admin' && <AdminDashboardPage />}
+      {user.role === 'tnp_admin' && <AdminDashboardPage activeSection={activeTab} />}
 
       {user.role === 'recruiter' && (
         <RecruiterPortalPage activeSection={activeTab} onNavigate={setActiveTab} />

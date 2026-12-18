@@ -12,7 +12,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<'student' | 'tnp_admin' | 'recruiter'>('student');
+  const [role, setRole] = useState<'student'>('student');
   const [institutionCode, setInstitutionCode] = useState('NIT-DEMO');
   const [department, setDepartment] = useState('Computer Science & Engineering');
   const [graduationYear, setGraduationYear] = useState(2026);
@@ -168,12 +168,10 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
                       <label className="block text-xs font-semibold text-slate-700 mb-1">Role</label>
                       <select
                         value={role}
-                        onChange={(e) => setRole(e.target.value as 'student' | 'tnp_admin' | 'recruiter')}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                        onChange={(e) => setRole(e.target.value as 'student')}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-slate-50 text-slate-700"
                       >
-                        <option value="student">Student</option>
-                        <option value="tnp_admin">T&P Admin</option>
-                        <option value="recruiter">Recruiter</option>
+                        <option value="student">Student (Self-Service)</option>
                       </select>
                     </div>
                     <div>

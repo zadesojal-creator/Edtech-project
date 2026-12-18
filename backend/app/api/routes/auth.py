@@ -34,6 +34,14 @@ def _serialize_user(user: User) -> dict:
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+    if payload.role != "student":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Self-registration is restricted to students. Recruiter and T&P Administrator "
+                "accounts must be provisioned or invited by an authorized institutional administrator."
+            ),
+        )
     existing = db.query(User).filter(User.email == payload.email.lower()).first()
     if existing:
         raise HTTPException(status_code=409, detail="Email is already registered.")

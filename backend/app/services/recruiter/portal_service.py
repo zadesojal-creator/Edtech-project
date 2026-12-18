@@ -391,7 +391,7 @@ def compute_recruiter_analytics(
             db.query(AssessmentAttempt)
             .filter(
                 AssessmentAttempt.student_id.in_(applicant_student_ids),
-                AssessmentAttempt.status == "COMPLETED",
+                AssessmentAttempt.status == "SUBMITTED",
                 AssessmentAttempt.percentage.isnot(None),
             )
             .all()
@@ -534,7 +534,7 @@ def discover_candidates(
     assessments_by_stu: dict[str, list[AssessmentAttempt]] = {}
     for att in (
         db.query(AssessmentAttempt)
-        .filter(AssessmentAttempt.student_id.in_(student_ids), AssessmentAttempt.status == "COMPLETED")
+        .filter(AssessmentAttempt.student_id.in_(student_ids), AssessmentAttempt.status == "SUBMITTED")
         .all()
     ):
         assessments_by_stu.setdefault(att.student_id, []).append(att)
@@ -771,13 +771,13 @@ def get_recruiter_candidate_profile(
         {
             "attempt_id": a.id,
             "assessment_type": a.assessment_type,
-            "score": a.score,
+            "score": a.total_score,
             "max_score": a.max_score,
             "percentage": a.percentage,
             "submitted_at": a.submitted_at.isoformat() if a.submitted_at else None,
         }
         for a in db.query(AssessmentAttempt)
-        .filter(AssessmentAttempt.student_id == student.id, AssessmentAttempt.status == "COMPLETED")
+        .filter(AssessmentAttempt.student_id == student.id, AssessmentAttempt.status == "SUBMITTED")
         .order_by(AssessmentAttempt.submitted_at.desc())
         .all()
     ]
@@ -1008,7 +1008,7 @@ def compare_drive_candidates(
             db.query(AssessmentAttempt)
             .filter(
                 AssessmentAttempt.student_id == stu.id,
-                AssessmentAttempt.status == "COMPLETED",
+                AssessmentAttempt.status == "SUBMITTED",
                 AssessmentAttempt.percentage.isnot(None),
             )
             .all()

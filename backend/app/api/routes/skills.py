@@ -347,7 +347,13 @@ async def upload_and_parse_resume(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("student")),
 ):
-    raw_bytes = await file.read()
+    settings = get_settings()
+    raw_bytes = await file.read(settings.MAX_RESUME_BYTES + 1)
+    if len(raw_bytes) > settings.MAX_RESUME_BYTES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File exceeds maximum allowed size ({settings.MAX_RESUME_BYTES // (1024 * 1024)} MB).",
+        )
     try:
         parsed = parse_resume_document(
             filename=file.filename or "",

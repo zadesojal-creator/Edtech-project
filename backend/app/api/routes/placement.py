@@ -564,7 +564,10 @@ async def upload_drive_document(
     current_user: User = Depends(require_roles("tnp_admin", "recruiter")),
 ):
     drive = _get_drive_or_404(db, drive_id, current_user)
-    raw = await file.read()
+    max_bytes = 5_242_880
+    raw = await file.read(max_bytes + 1)
+    if len(raw) > max_bytes:
+        raise HTTPException(status_code=400, detail="Document exceeds 5 MB upload limit.")
     try:
         doc = save_drive_document(
             db,
@@ -739,7 +742,7 @@ def list_drive_applications(
         )
         assessments = (
             db.query(AssessmentAttempt)
-            .filter(AssessmentAttempt.student_id == stu.id, AssessmentAttempt.status == "COMPLETED")
+            .filter(AssessmentAttempt.student_id == stu.id, AssessmentAttempt.status == "SUBMITTED")
             .order_by(AssessmentAttempt.submitted_at.desc())
             .limit(5)
             .all()
@@ -781,7 +784,7 @@ def list_drive_applications(
                 "recent_assessments": [
                     {
                         "type": a.assessment_type,
-                        "score": a.score,
+                        "score": a.total_score,
                         "max_score": a.max_score,
                         "percentage": a.percentage,
                     }

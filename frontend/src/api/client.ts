@@ -67,7 +67,7 @@ export async function uploadMultipart<T>(path: string, formData: FormData): Prom
   return resp.json() as Promise<T>;
 }
 
-export async function downloadPdf(path: string, filename: string): Promise<void> {
+export async function downloadFile(path: string, filename: string): Promise<void> {
   const token = getAuthToken();
   const headers = new Headers();
   if (token) {
@@ -75,7 +75,7 @@ export async function downloadPdf(path: string, filename: string): Promise<void>
   }
   const resp = await fetch(`${API_BASE}${path}`, { headers });
   if (!resp.ok) {
-    throw new Error(`Failed to download PDF (HTTP ${resp.status})`);
+    throw new Error(`Failed to download file (HTTP ${resp.status})`);
   }
   const blob = await resp.blob();
   const url = URL.createObjectURL(blob);
@@ -86,4 +86,8 @@ export async function downloadPdf(path: string, filename: string): Promise<void>
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+export async function downloadPdf(path: string, filename: string): Promise<void> {
+  return downloadFile(path, filename);
 }

@@ -40,6 +40,24 @@ export type NavTab =
   | 'eligibility'
   | 'placement-hub'
   | 'admin-dashboard'
+  | 'tnp-students'
+  | 'tnp-outcomes'
+  | 'tnp-mock-drives'
+  | 'tnp-calendar'
+  | 'tnp-announcements'
+  | 'tnp-reports'
+  | 'tnp-settings'
+  | 'tnp-drives'
+  | 'tnp-eligibility'
+  | 'tnp-assessments'
+  | 'tnp-gaps'
+  | 'tnp-learning'
+  | 'tnp-predictive'
+  | 'tnp-industry'
+  | 'tnp-governance'
+  | 'tnp-verifications'
+  | 'tnp-accreditation'
+  | 'student-credentials'
   | 'recruiter-portal'
   | 'recruiter-companies'
   | 'recruiter-drives'
@@ -73,10 +91,28 @@ export function Layout({ user, activeTab, onNavigate, onLogout, children }: Layo
     { id: 'assessments', label: 'Assessments & Interview', group: 'Gap & Readiness', icon: <ClipboardCheck className="w-4 h-4" /> },
     { id: 'eligibility', label: 'Placement Eligibility', group: 'Gap & Readiness', icon: <Briefcase className="w-4 h-4" /> },
     { id: 'placement-hub', label: 'Placement Drives & Offers', group: 'Gap & Readiness', icon: <Award className="w-4 h-4" /> },
+    { id: 'student-credentials', label: 'Reports & Credentials', group: 'Gap & Readiness', icon: <Award className="w-4 h-4" /> },
   ];
 
   const adminLinks: Array<{ id: NavTab; label: string; group?: string; icon: React.ReactNode }> = [
-    { id: 'admin-dashboard', label: 'T&P Verification Console', icon: <Sliders className="w-4 h-4" /> },
+    { id: 'admin-dashboard', label: 'T&P Overview', group: 'Command Center', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: 'tnp-students', label: 'Students & Readiness', group: 'Command Center', icon: <Users className="w-4 h-4" /> },
+    { id: 'tnp-drives', label: 'Drives & Companies', group: 'Recruitment Ops', icon: <Briefcase className="w-4 h-4" /> },
+    { id: 'tnp-outcomes', label: 'Placement Outcomes', group: 'Recruitment Ops', icon: <Award className="w-4 h-4" /> },
+    { id: 'tnp-mock-drives', label: 'Mock Drives', group: 'Recruitment Ops', icon: <Activity className="w-4 h-4" /> },
+    { id: 'tnp-eligibility', label: 'Eligibility Reviews', group: 'Agents & Quality', icon: <Sliders className="w-4 h-4" /> },
+    { id: 'tnp-verifications', label: 'Profile Verifications', group: 'Agents & Quality', icon: <Shield className="w-4 h-4" /> },
+    { id: 'tnp-assessments', label: 'Assessments & Bank', group: 'Agents & Quality', icon: <ClipboardCheck className="w-4 h-4" /> },
+    { id: 'tnp-gaps', label: 'Cohort Skill Gaps', group: 'Cohort Intelligence', icon: <BarChart3 className="w-4 h-4" /> },
+    { id: 'tnp-learning', label: 'Learning Progress', group: 'Cohort Intelligence', icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'tnp-predictive', label: 'Predictive Analytics', group: 'Cohort Intelligence', icon: <Activity className="w-4 h-4" /> },
+    { id: 'tnp-industry', label: 'Industry Intelligence', group: 'Cohort Intelligence', icon: <Briefcase className="w-4 h-4" /> },
+    { id: 'tnp-governance', label: 'Trust & Governance', group: 'Comms & Governance', icon: <Shield className="w-4 h-4" /> },
+    { id: 'tnp-calendar', label: 'Placement Calendar', group: 'Comms & Governance', icon: <FileText className="w-4 h-4" /> },
+    { id: 'tnp-announcements', label: 'Announcements', group: 'Comms & Governance', icon: <Bell className="w-4 h-4" /> },
+    { id: 'tnp-reports', label: 'Reports & Export', group: 'Comms & Governance', icon: <FileBarChart2 className="w-4 h-4" /> },
+    { id: 'tnp-accreditation', label: 'Accreditation & Badges', group: 'Comms & Governance', icon: <Award className="w-4 h-4" /> },
+    { id: 'tnp-settings', label: 'Settings & Audit', group: 'Comms & Governance', icon: <Sliders className="w-4 h-4" /> },
   ];
 
   const recruiterLinks: Array<{ id: NavTab; label: string; group?: string; icon: React.ReactNode }> = [

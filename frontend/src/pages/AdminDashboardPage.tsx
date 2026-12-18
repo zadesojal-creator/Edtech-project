@@ -2,26 +2,49 @@ import { useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  Award,
   BarChart3,
+  Bell,
   BookOpen,
   Briefcase,
+  Calendar,
   Check,
   Database,
+  FileBarChart2,
   FileText,
+  FlaskConical,
+  LayoutDashboard,
   RefreshCw,
   Save,
   Search,
+  Settings,
+  Shield,
   Sliders,
+  Users,
   X,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { CohortGapAnalyticsPanel } from '../components/CohortGapAnalyticsPanel';
 import { CohortLearningAnalyticsPanel } from '../components/CohortLearningAnalyticsPanel';
 import { EligibilityAdminPanel } from '../components/EligibilityAdminPanel';
+import type { NavTab } from '../components/Layout';
+import { GovernancePanel } from '../components/governance/GovernancePanel';
+import { ReportsCredentialsPanel } from '../components/credentials/ReportsCredentialsPanel';
+import { IndustryIntelligencePanel } from '../components/industry/IndustryIntelligencePanel';
+import { PredictiveAnalyticsPanel } from '../components/analytics/PredictiveAnalyticsPanel';
 import { PlacementDriveManagementAdminPanel } from '../components/PlacementDriveManagementAdminPanel';
 import { QuestionBankPanel } from '../components/QuestionBankPanel';
 import { PlatformBadge } from '../components/PlatformBadge';
 import { ShowcaseBadge, StatusBadge } from '../components/StatusBadge';
+import {
+  TnpAnnouncementsTab,
+  TnpCalendarTab,
+  TnpMockDrivesTab,
+  TnpReportsTab,
+  TnpSettingsAndAuditTab,
+} from '../components/tnp/TnpOperationsTabs';
+import { TnpOutcomesTab, TnpOverviewTab } from '../components/tnp/TnpOverviewAndOutcomesTab';
+import { TnpStudentDirectoryTab } from '../components/tnp/TnpStudentDirectoryTab';
 import type { ConsolidatedReport, ThresholdConfig } from '../types/verification';
 
 interface AdminRecord {
@@ -97,10 +120,61 @@ interface IntegrationItem {
   last_checked_at: string | null;
 }
 
-type AdminTab = 'records' | 'reviews' | 'thresholds' | 'audit' | 'health' | 'cohort-gaps' | 'cohort-learning' | 'question-bank' | 'placement-eligibility' | 'drive-management';
+type AdminTab =
+  | 'tnp-overview'
+  | 'tnp-students'
+  | 'tnp-outcomes'
+  | 'tnp-mock-drives'
+  | 'tnp-calendar'
+  | 'tnp-announcements'
+  | 'tnp-reports'
+  | 'tnp-settings'
+  | 'records'
+  | 'reviews'
+  | 'thresholds'
+  | 'audit'
+  | 'health'
+  | 'cohort-gaps'
+  | 'cohort-learning'
+  | 'question-bank'
+  | 'placement-eligibility'
+  | 'drive-management'
+  | 'tnp-predictive'
+  | 'tnp-industry'
+  | 'tnp-governance'
+  | 'tnp-accreditation';
 
-export function AdminDashboardPage() {
-  const [tab, setTab] = useState<AdminTab>('records');
+const SIDEBAR_TO_ADMIN_TAB: Partial<Record<NavTab, AdminTab>> = {
+  'admin-dashboard': 'tnp-overview',
+  'tnp-students': 'tnp-students',
+  'tnp-drives': 'drive-management',
+  'tnp-outcomes': 'tnp-outcomes',
+  'tnp-mock-drives': 'tnp-mock-drives',
+  'tnp-eligibility': 'placement-eligibility',
+  'tnp-verifications': 'records',
+  'tnp-assessments': 'question-bank',
+  'tnp-gaps': 'cohort-gaps',
+  'tnp-learning': 'cohort-learning',
+  'tnp-calendar': 'tnp-calendar',
+  'tnp-announcements': 'tnp-announcements',
+  'tnp-reports': 'tnp-reports',
+  'tnp-settings': 'tnp-settings',
+  'tnp-predictive': 'tnp-predictive',
+  'tnp-industry': 'tnp-industry',
+  'tnp-governance': 'tnp-governance',
+  'tnp-accreditation': 'tnp-accreditation',
+};
+
+export function AdminDashboardPage({ activeSection }: { activeSection?: NavTab }) {
+  const [tab, setTab] = useState<AdminTab>(
+    (activeSection && SIDEBAR_TO_ADMIN_TAB[activeSection]) || 'tnp-overview'
+  );
+
+  useEffect(() => {
+    if (activeSection && SIDEBAR_TO_ADMIN_TAB[activeSection]) {
+      setTab(SIDEBAR_TO_ADMIN_TAB[activeSection]!);
+    }
+  }, [activeSection]);
   const [records, setRecords] = useState<AdminRecord[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [thresholds, setThresholds] = useState<ThresholdConfig[]>([]);
@@ -246,16 +320,28 @@ export function AdminDashboardPage() {
       {/* Sub-navigation tabs */}
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         {[
+          { id: 'tnp-overview', label: 'T&P Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
+          { id: 'tnp-students', label: 'Students & Readiness', icon: <Users className="w-4 h-4" /> },
+          { id: 'drive-management', label: 'Drive Management & Stats', icon: <BarChart3 className="w-4 h-4" /> },
+          { id: 'tnp-outcomes', label: 'Placement Outcomes', icon: <Award className="w-4 h-4" /> },
+          { id: 'tnp-mock-drives', label: 'Mock Drives', icon: <FlaskConical className="w-4 h-4" /> },
+          { id: 'placement-eligibility', label: 'Placement Eligibility', icon: <Briefcase className="w-4 h-4" /> },
           { id: 'records', label: `Verification Records (${records.length})`, icon: <FileText className="w-4 h-4" /> },
           { id: 'reviews', label: `Review Queue (${pendingReviewsCount})`, icon: <AlertTriangle className="w-4 h-4" /> },
           { id: 'thresholds', label: 'Thresholds & Weights', icon: <Sliders className="w-4 h-4" /> },
-          { id: 'audit', label: 'Audit Logs', icon: <Check className="w-4 h-4" /> },
+          { id: 'audit', label: 'Verification Audit', icon: <Check className="w-4 h-4" /> },
           { id: 'health', label: 'API Health', icon: <Activity className="w-4 h-4" /> },
           { id: 'cohort-gaps', label: 'Cohort Gaps & Demand', icon: <BarChart3 className="w-4 h-4" /> },
           { id: 'cohort-learning', label: 'Cohort Learning', icon: <BookOpen className="w-4 h-4" /> },
           { id: 'question-bank', label: 'Question Bank & Assessments', icon: <Database className="w-4 h-4" /> },
-          { id: 'placement-eligibility', label: 'Placement Eligibility', icon: <Briefcase className="w-4 h-4" /> },
-          { id: 'drive-management', label: 'Drive Management & Stats', icon: <BarChart3 className="w-4 h-4" /> },
+          { id: 'tnp-calendar', label: 'Calendar', icon: <Calendar className="w-4 h-4" /> },
+          { id: 'tnp-announcements', label: 'Announcements', icon: <Bell className="w-4 h-4" /> },
+          { id: 'tnp-reports', label: 'Reports & Export', icon: <FileBarChart2 className="w-4 h-4" /> },
+          { id: 'tnp-settings', label: 'T&P Settings & Audit', icon: <Settings className="w-4 h-4" /> },
+          { id: 'tnp-predictive', label: 'Predictive Analytics', icon: <Activity className="w-4 h-4" /> },
+          { id: 'tnp-industry', label: 'Industry Intelligence', icon: <Briefcase className="w-4 h-4" /> },
+          { id: 'tnp-governance', label: 'Trust & Governance', icon: <Shield className="w-4 h-4" /> },
+          { id: 'tnp-accreditation', label: 'Accreditation & Badges', icon: <Award className="w-4 h-4" /> },
         ].map((item) => (
           <button
             key={item.id}
@@ -668,6 +754,20 @@ export function AdminDashboardPage() {
 
       {/* Tab 10: Placement Drive Management & Stats */}
       {tab === 'drive-management' && <PlacementDriveManagementAdminPanel />}
+
+      {/* Tab 11-18: T&P Administration Dashboard Views */}
+      {tab === 'tnp-overview' && <TnpOverviewTab />}
+      {tab === 'tnp-students' && <TnpStudentDirectoryTab />}
+      {tab === 'tnp-outcomes' && <TnpOutcomesTab />}
+      {tab === 'tnp-mock-drives' && <TnpMockDrivesTab />}
+      {tab === 'tnp-calendar' && <TnpCalendarTab />}
+      {tab === 'tnp-announcements' && <TnpAnnouncementsTab />}
+      {tab === 'tnp-reports' && <TnpReportsTab />}
+      {tab === 'tnp-settings' && <TnpSettingsAndAuditTab />}
+      {tab === 'tnp-predictive' && <PredictiveAnalyticsPanel />}
+      {tab === 'tnp-industry' && <IndustryIntelligencePanel />}
+      {tab === 'tnp-governance' && <GovernancePanel />}
+      {tab === 'tnp-accreditation' && <ReportsCredentialsPanel mode="admin" />}
 
       {/* Review Decision Modal */}
       {reviewTarget && (

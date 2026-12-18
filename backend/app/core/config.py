@@ -23,13 +23,16 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
 
     # CORS
-    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174"
 
     # Optional external API credentials (never exposed to frontend)
     GITHUB_TOKEN: str = ""
     KAGGLE_USERNAME: str = ""
     KAGGLE_KEY: str = ""
     GEMINI_API_KEY: str = ""
+    ADZUNA_APP_ID: str = ""
+    ADZUNA_APP_KEY: str = ""
+    ADZUNA_COUNTRY: str = "in"
 
     # Verification runtime limits (free-tier friendly)
     MAX_CONCURRENT_VERIFICATIONS: int = 4

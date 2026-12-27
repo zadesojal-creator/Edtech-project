@@ -8,22 +8,57 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ onAuthenticated }: LoginPageProps) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
   const [fullName, setFullName] = useState('');
   const [role, setRole] = useState<'student'>('student');
-  const [institutionCode, setInstitutionCode] = useState('NIT-DEMO');
+  const [institutionCode, setInstitutionCode] = useState('');
   const [department, setDepartment] = useState('Computer Science & Engineering');
-  const [graduationYear, setGraduationYear] = useState(2026);
+  const [graduationYear, setGraduationYear] = useState(() => new Date().getFullYear());
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [demoAccounts, setDemoAccounts] = useState<UserProfile[]>([]);
+  const [institutions, setInstitutions] = useState<Array<{ id: string; code: string; name: string }>>([]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const verifyTok = params.get('verify_email_token');
+    if (verifyTok) {
+      params.delete('verify_email_token');
+      const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+      window.history.replaceState({}, '', cleanUrl);
+      apiRequest<{ message: string }>('/api/auth/verify-email', {
+        method: 'POST',
+        body: JSON.stringify({ token: verifyTok }),
+      })
+        .then((res) => setNotice(res.message))
+        .catch((err) => setError(err instanceof Error ? err.message : 'Email verification failed.'));
+    }
+    const urlToken = params.get('reset_token');
+    if (urlToken) {
+      setResetToken(urlToken);
+      setMode('reset');
+      params.delete('reset_token');
+      const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+      window.history.replaceState({}, '', cleanUrl);
+    }
     apiRequest<{ enabled: boolean; accounts: UserProfile[] }>('/api/auth/demo-accounts')
       .then((res) => {
         if (res.enabled) setDemoAccounts(res.accounts);
+      })
+      .catch(() => {});
+    apiRequest<{ institutions: Array<{ id: string; code: string; name: string }> }>('/api/auth/institutions')
+      .then((res) => {
+        const list = res.institutions || [];
+        setInstitutions(list);
+        if (list.length > 0) {
+          setInstitutionCode((prev) => prev || list[0].code);
+        }
       })
       .catch(() => {});
   }, []);
@@ -31,8 +66,40 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     setLoading(true);
     try {
+      if (mode === 'forgot') {
+        const res = await apiRequest<{ status: string; message: string; email_delivery: string }>(
+          '/api/auth/forgot-password',
+          {
+            method: 'POST',
+            body: JSON.stringify({ email }),
+          }
+        );
+        setNotice(res.message);
+        setMode('reset');
+        return;
+      }
+      if (mode === 'reset') {
+        if (newPassword !== confirmPassword) {
+          setError('Passwords do not match.');
+          return;
+        }
+        const res = await apiRequest<{ status: string; message: string }>(
+          '/api/auth/reset-password',
+          {
+            method: 'POST',
+            body: JSON.stringify({ token: resetToken.trim(), new_password: newPassword }),
+          }
+        );
+        setNotice(res.message);
+        setResetToken('');
+        setNewPassword('');
+        setConfirmPassword('');
+        setMode('login');
+        return;
+      }
       const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
       const body =
         mode === 'login'
@@ -125,16 +192,26 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
             <div className="flex gap-2 p-1 rounded-xl bg-slate-100 mb-6">
               <button
                 type="button"
-                onClick={() => setMode('login')}
+                onClick={() => {
+                  setMode('login');
+                  setError(null);
+                  setNotice(null);
+                }}
                 className={`flex-1 py-2 text-sm font-semibold rounded-lg transition ${
-                  mode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                  mode === 'login' || mode === 'forgot' || mode === 'reset'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600'
                 }`}
               >
                 Sign In
               </button>
               <button
                 type="button"
-                onClick={() => setMode('register')}
+                onClick={() => {
+                  setMode('register');
+                  setError(null);
+                  setNotice(null);
+                }}
                 className={`flex-1 py-2 text-sm font-semibold rounded-lg transition ${
                   mode === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
                 }`}
@@ -142,6 +219,12 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
                 Create Account
               </button>
             </div>
+
+            {notice && (
+              <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
+                {notice}
+              </div>
+            )}
 
             {error && (
               <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
@@ -179,10 +262,19 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
                       <input
                         type="text"
                         required
+                        list="skillbridge-institutions"
+                        placeholder="e.g., IITB or CAMPUS-CODE"
                         value={institutionCode}
                         onChange={(e) => setInstitutionCode(e.target.value)}
                         className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                       />
+                      <datalist id="skillbridge-institutions">
+                        {institutions.map((inst) => (
+                          <option key={inst.id} value={inst.code}>
+                            {inst.name}
+                          </option>
+                        ))}
+                      </datalist>
                     </div>
                   </div>
                   {role === 'student' && (
@@ -210,38 +302,138 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
                 </>
               )}
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@institution.edu"
-                  className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
-                />
-              </div>
+              {(mode === 'login' || mode === 'register' || mode === 'forgot') && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="name@institution.edu"
+                    className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                  />
+                </div>
+              )}
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
-                />
-              </div>
+              {(mode === 'login' || mode === 'register') && (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">Password</label>
+                    {mode === 'login' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode('forgot');
+                          setError(null);
+                          setNotice(null);
+                        }}
+                        className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                      >
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                  />
+                </div>
+              )}
+
+              {mode === 'reset' && (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Reset Code / Token</label>
+                    <input
+                      type="text"
+                      required
+                      value={resetToken}
+                      onChange={(e) => setResetToken(e.target.value)}
+                      placeholder="Paste the code from your email"
+                      className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">New Password</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="At least 8 characters"
+                      className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Re-enter new password"
+                      className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                    />
+                  </div>
+                </>
+              )}
 
               <button
                 type="submit"
                 disabled={loading}
                 className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition disabled:opacity-60"
               >
-                {loading ? 'Authenticating...' : mode === 'login' ? 'Sign In' : 'Create Account'}
+                {loading
+                  ? mode === 'forgot'
+                    ? 'Sending Reset Link...'
+                    : mode === 'reset'
+                    ? 'Updating Password...'
+                    : 'Authenticating...'
+                  : mode === 'login'
+                  ? 'Sign In'
+                  : mode === 'register'
+                  ? 'Create Account'
+                  : mode === 'forgot'
+                  ? 'Send Password Reset Link'
+                  : 'Reset Password'}
               </button>
+
+              {(mode === 'forgot' || mode === 'reset') && (
+                <div className="flex items-center justify-between pt-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('login');
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className="font-semibold text-slate-600 hover:text-slate-900"
+                  >
+                    ← Back to Sign In
+                  </button>
+                  {mode === 'forgot' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('reset');
+                        setError(null);
+                        setNotice(null);
+                      }}
+                      className="font-semibold text-indigo-600 hover:text-indigo-700"
+                    >
+                      Already have a reset code?
+                    </button>
+                  )}
+                </div>
+              )}
             </form>
           </div>
 

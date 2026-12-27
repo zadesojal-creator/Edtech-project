@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   Award,
@@ -12,6 +12,7 @@ import {
   FileBarChart2,
   FileText,
   FolderGit2,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   PlusCircle,
@@ -20,8 +21,18 @@ import {
   Sliders,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
+import { apiRequest, setAuthToken } from '../api/client';
 import type { UserProfile } from '../types/verification';
+
+interface HeaderNotification {
+  id: string;
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: string | null;
+}
 
 export type NavTab =
   | 'overview'
@@ -77,6 +88,76 @@ interface LayoutProps {
 }
 
 export function Layout({ user, activeTab, onNavigate, onLogout, children }: LayoutProps) {
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<HeaderNotification[]>([]);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [curPw, setCurPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [confPw, setConfPw] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwMsg, setPwMsg] = useState<string | null>(null);
+  const [pwErr, setPwErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<{ notifications: HeaderNotification[] }>('/api/placement/notifications')
+      .then((res) => {
+        if (active) setNotifications(res.notifications || []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user.id, activeTab]);
+
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+
+  async function handleMarkRead(id: string) {
+    try {
+      await apiRequest(`/api/placement/notifications/${id}/read`, { method: 'POST' });
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
+    } catch {
+      // ignore transient error
+    }
+  }
+
+  async function handleServerLogout() {
+    try {
+      await apiRequest('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Always proceed with local sign-out
+    }
+    onLogout();
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwErr(null);
+    setPwMsg(null);
+    if (newPw !== confPw) {
+      setPwErr('New passwords do not match.');
+      return;
+    }
+    setPwBusy(true);
+    try {
+      const res = await apiRequest<{ message: string; access_token?: string }>(
+        '/api/auth/change-password',
+        {
+          method: 'POST',
+          body: JSON.stringify({ current_password: curPw, new_password: newPw }),
+        }
+      );
+      if (res.access_token) setAuthToken(res.access_token);
+      setPwMsg(res.message);
+      setCurPw('');
+      setNewPw('');
+      setConfPw('');
+    } catch (err) {
+      setPwErr(err instanceof Error ? err.message : 'Failed to change password.');
+    } finally {
+      setPwBusy(false);
+    }
+  }
   const studentLinks: Array<{ id: NavTab; label: string; group: string; icon: React.ReactNode }> = [
     { id: 'overview', label: 'Verification Overview', group: 'Profile Verification', icon: <LayoutDashboard className="w-4 h-4" /> },
     { id: 'add-profiles', label: 'Add External Profiles', group: 'Profile Verification', icon: <PlusCircle className="w-4 h-4" /> },
@@ -155,7 +236,54 @@ export function Layout({ user, activeTab, onNavigate, onLogout, children }: Layo
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-3">
+          {/* Global Notification Bell */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setNotifOpen((o) => !o)}
+              aria-label="Notifications"
+              className="relative p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition"
+            >
+              <Bell className="w-4 h-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </button>
+            {notifOpen && (
+              <div className="absolute right-0 mt-2 w-80 max-h-96 overflow-y-auto bg-white rounded-2xl border border-slate-200 shadow-lg z-50 p-3 space-y-2">
+                <div className="flex items-center justify-between pb-1 border-b border-slate-100">
+                  <span className="text-xs font-bold text-slate-900">Notifications ({unreadCount} unread)</span>
+                  <button type="button" onClick={() => setNotifOpen(false)} className="text-slate-400 hover:text-slate-700">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {notifications.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-3 text-center">No notifications yet.</p>
+                ) : (
+                  notifications.slice(0, 12).map((n) => (
+                    <div
+                      key={n.id}
+                      onClick={() => {
+                        if (!n.is_read) handleMarkRead(n.id);
+                      }}
+                      className={`p-2.5 rounded-xl border text-xs cursor-pointer transition ${
+                        n.is_read
+                          ? 'bg-white border-slate-100 text-slate-600'
+                          : 'bg-indigo-50/60 border-indigo-200 text-slate-900'
+                      }`}
+                    >
+                      <p className="font-semibold">{n.title}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{n.message}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
           <div className="text-right hidden sm:block">
             <p className="text-sm font-semibold text-slate-800">{user.full_name}</p>
             <p className="text-xs text-slate-500 capitalize">
@@ -163,7 +291,20 @@ export function Layout({ user, activeTab, onNavigate, onLogout, children }: Layo
             </p>
           </div>
           <button
-            onClick={onLogout}
+            type="button"
+            onClick={() => {
+              setPwErr(null);
+              setPwMsg(null);
+              setPwOpen(true);
+            }}
+            title="Change Password"
+            className="inline-flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition"
+          >
+            <KeyRound className="w-4 h-4" />
+            <span className="hidden lg:inline">Password</span>
+          </button>
+          <button
+            onClick={handleServerLogout}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition"
           >
             <LogOut className="w-4 h-4" />
@@ -232,6 +373,74 @@ export function Layout({ user, activeTab, onNavigate, onLogout, children }: Layo
         {/* Main Content */}
         <main className="flex-1 min-w-0 pb-16 md:pb-6">{children}</main>
       </div>
+
+      {/* Change Password Modal */}
+      {pwOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleChangePassword}
+            className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-xl p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">Change Password</h3>
+              <button type="button" onClick={() => setPwOpen(false)} className="text-slate-400 hover:text-slate-700">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {pwMsg && <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">{pwMsg}</div>}
+            {pwErr && <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">{pwErr}</div>}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Current Password</label>
+              <input
+                type="password"
+                required
+                value={curPw}
+                onChange={(e) => setCurPw(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">New Password</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={newPw}
+                onChange={(e) => setNewPw(e.target.value)}
+                placeholder="Min 8 characters"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={confPw}
+                onChange={(e) => setConfPw(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPwOpen(false)}
+                className="px-3 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                Close
+              </button>
+              <button
+                type="submit"
+                disabled={pwBusy}
+                className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {pwBusy ? 'Updating...' : 'Update Password'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

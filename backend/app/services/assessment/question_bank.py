@@ -2,9 +2,14 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import re
 from typing import Any
 
+import httpx
 from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
 
 from app.models.assessment_models import (
     CodingProblem,
@@ -463,6 +468,27 @@ _CODING_PROBLEM_SEED: list[dict[str, Any]] = [
             "    // Write your O(N) solution here\n"
             "    return 0;\n}\n"
         ),
+        "starter_python": (
+            "import sys\n\n"
+            "def solve():\n"
+            "    data = sys.stdin.read().split()\n"
+            "    if not data:\n        return\n"
+            "    n, target = int(data[0]), int(data[1])\n"
+            "    nums = [int(x) for x in data[2:2+n]]\n"
+            "    # Write your O(N) solution here\n\n"
+            "if __name__ == '__main__':\n    solve()\n"
+        ),
+        "starter_javascript": (
+            "process.stdin.setEncoding('utf8');\nlet buf = '';\n"
+            "process.stdin.on('data', (c) => (buf += c));\n"
+            "process.stdin.on('end', () => {\n"
+            "  const t = buf.trim().split(/\\s+/);\n"
+            "  if (t.length < 2) return;\n"
+            "  const n = Number(t[0]), target = Number(t[1]);\n"
+            "  const nums = t.slice(2, 2 + n).map(Number);\n"
+            "  // Write your O(N) solution here\n"
+            "});\n"
+        ),
         "cases": [
             {"in": "4 9\n2 7 11 15\n", "out": "0 1", "sample": True},
             {"in": "3 6\n3 2 4\n", "out": "1 2", "sample": True},
@@ -493,6 +519,21 @@ _CODING_PROBLEM_SEED: list[dict[str, Any]] = [
             "    // Validate using stack\n"
             "    return 0;\n}\n"
         ),
+        "starter_python": (
+            "import sys\n\n"
+            "def solve():\n"
+            "    s = sys.stdin.read().strip()\n"
+            "    # Validate using a stack and print YES or NO\n\n"
+            "if __name__ == '__main__':\n    solve()\n"
+        ),
+        "starter_javascript": (
+            "process.stdin.setEncoding('utf8');\nlet buf = '';\n"
+            "process.stdin.on('data', (c) => (buf += c));\n"
+            "process.stdin.on('end', () => {\n"
+            "  const s = buf.trim();\n"
+            "  // Validate using a stack and console.log('YES' or 'NO')\n"
+            "});\n"
+        ),
         "cases": [
             {"in": "{[()]}\n", "out": "YES", "sample": True},
             {"in": "{[(])}\n", "out": "NO", "sample": True},
@@ -521,6 +562,27 @@ _CODING_PROBLEM_SEED: list[dict[str, Any]] = [
             "    int n; if (!(cin >> n)) return 0;\n"
             "    // Implement Kadane's algorithm\n"
             "    return 0;\n}\n"
+        ),
+        "starter_python": (
+            "import sys\n\n"
+            "def solve():\n"
+            "    data = sys.stdin.read().split()\n"
+            "    if not data:\n        return\n"
+            "    n = int(data[0])\n"
+            "    nums = [int(x) for x in data[1:1+n]]\n"
+            "    # Implement Kadane's algorithm\n\n"
+            "if __name__ == '__main__':\n    solve()\n"
+        ),
+        "starter_javascript": (
+            "process.stdin.setEncoding('utf8');\nlet buf = '';\n"
+            "process.stdin.on('data', (c) => (buf += c));\n"
+            "process.stdin.on('end', () => {\n"
+            "  const t = buf.trim().split(/\\s+/);\n"
+            "  if (!t.length) return;\n"
+            "  const n = Number(t[0]);\n"
+            "  const nums = t.slice(1, 1 + n).map(Number);\n"
+            "  // Implement Kadane's algorithm\n"
+            "});\n"
         ),
         "cases": [
             {"in": "9\n-2 1 -3 4 -1 2 1 -5 4\n", "out": "6", "sample": True},
@@ -552,6 +614,29 @@ _CODING_PROBLEM_SEED: list[dict[str, Any]] = [
             "    // Binary search each query\n"
             "    return 0;\n}\n"
         ),
+        "starter_python": (
+            "import sys\nfrom bisect import bisect_left\n\n"
+            "def solve():\n"
+            "    data = sys.stdin.read().split()\n"
+            "    if not data:\n        return\n"
+            "    n, q = int(data[0]), int(data[1])\n"
+            "    arr = [int(x) for x in data[2:2+n]]\n"
+            "    queries = [int(x) for x in data[2+n:2+n+q]]\n"
+            "    # Binary search each query\n\n"
+            "if __name__ == '__main__':\n    solve()\n"
+        ),
+        "starter_javascript": (
+            "process.stdin.setEncoding('utf8');\nlet buf = '';\n"
+            "process.stdin.on('data', (c) => (buf += c));\n"
+            "process.stdin.on('end', () => {\n"
+            "  const t = buf.trim().split(/\\s+/);\n"
+            "  if (t.length < 2) return;\n"
+            "  const n = Number(t[0]), q = Number(t[1]);\n"
+            "  const arr = t.slice(2, 2 + n).map(Number);\n"
+            "  const queries = t.slice(2 + n, 2 + n + q).map(Number);\n"
+            "  // Binary search each query\n"
+            "});\n"
+        ),
         "cases": [
             {"in": "6 2\n1 2 2 2 5 9\n2\n4\n", "out": "1\n-1", "sample": True},
             {"in": "3 2\n10 10 10\n10\n11\n", "out": "0\n-1", "sample": True},
@@ -580,6 +665,27 @@ _CODING_PROBLEM_SEED: list[dict[str, Any]] = [
             "    // Dynamic programming O(C * A)\n"
             "    return 0;\n}\n"
         ),
+        "starter_python": (
+            "import sys\n\n"
+            "def solve():\n"
+            "    data = sys.stdin.read().split()\n"
+            "    if not data:\n        return\n"
+            "    c, a = int(data[0]), int(data[1])\n"
+            "    coins = [int(x) for x in data[2:2+c]]\n"
+            "    # Dynamic programming O(C * A)\n\n"
+            "if __name__ == '__main__':\n    solve()\n"
+        ),
+        "starter_javascript": (
+            "process.stdin.setEncoding('utf8');\nlet buf = '';\n"
+            "process.stdin.on('data', (c) => (buf += c));\n"
+            "process.stdin.on('end', () => {\n"
+            "  const t = buf.trim().split(/\\s+/);\n"
+            "  if (t.length < 2) return;\n"
+            "  const c = Number(t[0]), a = Number(t[1]);\n"
+            "  const coins = t.slice(2, 2 + c).map(Number);\n"
+            "  // Dynamic programming O(C * A)\n"
+            "});\n"
+        ),
         "cases": [
             {"in": "3 11\n1 2 5\n", "out": "3", "sample": True},
             {"in": "1 3\n2\n", "out": "-1", "sample": True},
@@ -588,6 +694,122 @@ _CODING_PROBLEM_SEED: list[dict[str, Any]] = [
         ],
     },
 ]
+
+
+def generate_question_draft_with_ai(
+    *,
+    question_type: str,
+    section_name: str,
+    topic: str,
+    difficulty: str,
+    level: str,
+    skill_names: list[str] | None = None,
+    additional_context: str | None = None,
+) -> dict[str, Any]:
+    """
+    Generate an editable question draft using live Gemini AI (`GEMINI_MODEL`).
+    Does NOT auto-save to the database — the author reviews and may manually edit
+    the question, options, correct answer, and explanation before saving.
+    """
+    q_type = question_type.strip().upper()
+    diff = difficulty.strip().upper()
+    if q_type not in VALID_QUESTION_TYPES:
+        raise ValueError(f"Unsupported question_type '{q_type}'.")
+    if diff not in VALID_DIFFICULTIES:
+        raise ValueError(f"Unsupported difficulty '{diff}'.")
+
+    settings = get_settings()
+    api_key = settings.GEMINI_API_KEY.strip()
+    if not api_key:
+        raise RuntimeError(
+            "GEMINI_API_KEY is not configured. Add it in backend/.env or create the question manually."
+        )
+
+    skills_list = [s.strip() for s in (skill_names or []) if s.strip()]
+    if q_type == "INTERVIEW_PROMPT":
+        schema_desc = (
+            "Respond ONLY with valid JSON containing keys: "
+            "question_text (string), explanation (model answer / evaluation guide string), "
+            "skill_names (array of strings)."
+        )
+    else:
+        schema_desc = (
+            "Respond ONLY with valid JSON containing keys: "
+            "question_text (string), options (array of EXACTLY 4 distinct concise strings), "
+            "correct_option_index (integer 0 to 3), explanation (clear reasoning string), "
+            "skill_names (array of strings)."
+        )
+
+    prompt = (
+        f"You are an expert technical/aptitude assessment author.\n"
+        f"Create ONE original, unambiguous {q_type} question.\n"
+        f"- Section: {section_name}\n"
+        f"- Topic: {topic}\n"
+        f"- Difficulty: {diff}\n"
+        f"- Level / Audience: {level}\n"
+        + (f"- Skills to test: {', '.join(skills_list)}\n" if skills_list else "")
+        + (f"- Extra guidance: {additional_context.strip()}\n" if additional_context and additional_context.strip() else "")
+        + f"{schema_desc}\n"
+        "Do not wrap the JSON in extra commentary."
+    )
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent"
+    headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
+    try:
+        resp = httpx.post(
+            url,
+            headers=headers,
+            json={"contents": [{"parts": [{"text": prompt}]}]},
+            timeout=15.0,
+        )
+    except Exception as exc:
+        raise RuntimeError(f"Gemini API request failed: {exc}") from exc
+
+    if resp.status_code != 200:
+        raise RuntimeError(f"Gemini API returned HTTP {resp.status_code}.")
+
+    try:
+        raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+        m = re.search(r"\{.*\}", raw_text, flags=re.DOTALL)
+        if not m:
+            raise ValueError("AI response did not contain valid JSON.")
+        parsed = json.loads(m.group(0))
+    except Exception as exc:
+        raise RuntimeError(f"Could not parse AI question draft: {exc}") from exc
+
+    q_text = str(parsed.get("question_text") or "").strip()
+    explanation = str(parsed.get("explanation") or "").strip()
+    options: list[str] | None = None
+    correct_idx: int | None = None
+    if q_type in {"APTITUDE_MCQ", "SKILL_MCQ"}:
+        raw_opts = parsed.get("options") or []
+        options = [str(o).strip() for o in raw_opts if str(o).strip()]
+        try:
+            correct_idx = int(parsed.get("correct_option_index"))
+        except (TypeError, ValueError):
+            correct_idx = None
+
+    validate_question_payload(q_text, q_type, diff, options, correct_idx, explanation)
+
+    returned_skills = [str(s).strip() for s in (parsed.get("skill_names") or []) if str(s).strip()]
+    merged_skills = list(dict.fromkeys(skills_list + returned_skills)) or [topic]
+
+    return {
+        "question_text": q_text,
+        "question_type": q_type,
+        "section_name": section_name.strip(),
+        "topic": topic.strip(),
+        "difficulty": diff,
+        "level": level.strip(),
+        "options": options or [],
+        "correct_option_index": correct_idx,
+        "explanation": explanation,
+        "skill_names": merged_skills[:8],
+        "source": "GEMINI_AI_GENERATED",
+        "generation_method": "GEMINI_AI_DRAFT",
+        "model": settings.GEMINI_MODEL,
+        "validation_status": "NEEDS_REVIEW",
+    }
 
 
 def ensure_question_bank_seeded(db: Session) -> None:
@@ -636,7 +858,17 @@ def ensure_question_bank_seeded(db: Session) -> None:
 
     for prob in _CODING_PROBLEM_SEED:
         existing_prob = db.query(CodingProblem).filter(CodingProblem.slug == prob["slug"]).first()
-        if not existing_prob:
+        starter_map = {
+            "cpp": prob["starter_cpp"],
+            "python": prob["starter_python"],
+            "javascript": prob["starter_javascript"],
+        }
+        if existing_prob:
+            # Upgrade previously seeded C++-only problems idempotently to multi-language
+            if set(existing_prob.supported_languages or []) != {"cpp", "python", "javascript"}:
+                existing_prob.supported_languages = ["cpp", "python", "javascript"]
+                existing_prob.starter_code = {**(existing_prob.starter_code or {}), **starter_map}
+        else:
             cp = CodingProblem(
                 institution_id=None,
                 slug=prob["slug"],
@@ -646,8 +878,8 @@ def ensure_question_bank_seeded(db: Session) -> None:
                 output_format=prob["output_format"],
                 constraints=prob["constraints"],
                 difficulty=prob["difficulty"],
-                supported_languages=["cpp"],
-                starter_code={"cpp": prob["starter_cpp"]},
+                supported_languages=["cpp", "python", "javascript"],
+                starter_code=starter_map,
                 required_skills=prob["skills"],
                 time_limit_ms=prob["time_limit_ms"],
                 memory_limit_mb=prob["memory_limit_mb"],

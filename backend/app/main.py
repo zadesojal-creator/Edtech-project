@@ -1,4 +1,6 @@
 from contextlib import asynccontextmanager
+import time
+import uuid
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -7,10 +9,17 @@ from sqlalchemy import text
 from app.api.routes import admin, analytics, assessment, auth, credentials, eligibility, gap, governance, industry, learning, placement, profiles, recruiter, skills, tnp, verification
 from app.core.config import get_settings
 from app.core.database import Base, SessionLocal, engine
+from app.core.logging_config import configure_logging, get_app_logger, request_id_ctx
 from app.models import analytics_models, assessment_models, credentials_models, drive_management_models, eligibility_models, entities, gap_models, governance_models, industry_models, learning_models, recruiter_portal_models, skill_models, tnp_models  # noqa: F401
 from app.seed.demo_data import seed_demo_data
+from app.services.adapters.registry import ensure_platform_integrations_seeded
+from app.services.assessment.question_bank import ensure_question_bank_seeded
+from app.services.gap.taxonomy import ensure_taxonomy_mappings_seeded
+from app.services.skills.dictionaries import ensure_skill_catalog_seeded
 
 settings = get_settings()
+configure_logging()
+logger = get_app_logger("api")
 
 
 @asynccontextmanager
@@ -18,12 +27,22 @@ async def lifespan(_app: FastAPI):
     if settings.ENVIRONMENT.lower() == "production" and settings.JWT_SECRET_KEY.startswith("dev-only-"):
         raise RuntimeError("Unsafe default JWT_SECRET_KEY cannot be used in production.")
     Base.metadata.create_all(bind=engine)
-    if settings.ENABLE_DEMO_SEED:
-        db = SessionLocal()
-        try:
+    db = SessionLocal()
+    try:
+        # Always seed core non-demo reference catalogs even when ENABLE_DEMO_SEED=false
+        ensure_platform_integrations_seeded(db)
+        ensure_skill_catalog_seeded(db)
+        ensure_taxonomy_mappings_seeded(db)
+        ensure_question_bank_seeded(db)
+        if settings.ENABLE_DEMO_SEED:
             seed_demo_data(db)
-        finally:
-            db.close()
+    except Exception:
+        logger.exception(
+            "Startup reference seeding failed",
+            extra={"fields": {"event": "startup_seed_error"}},
+        )
+    finally:
+        db.close()
     yield
 
 
@@ -44,10 +63,55 @@ app.add_middleware(
 
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
-    response = await call_next(request)
+    raw_req_id = request.headers.get("X-Request-ID", "").strip()
+    req_id = raw_req_id[:64] if raw_req_id and raw_req_id.replace("-", "").isalnum() else str(uuid.uuid4())
+    token = request_id_ctx.set(req_id)
+    start = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        duration_ms = round((time.perf_counter() - start) * 1000.0, 2)
+        logger.exception(
+            "Unhandled server exception",
+            extra={
+                "fields": {
+                    "event": "http_unhandled_error",
+                    "method": request.method,
+                    "path": request.url.path,
+                    "duration_ms": duration_ms,
+                    "client_ip": request.client.host if request.client else None,
+                }
+            },
+        )
+        request_id_ctx.reset(token)
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "An internal server error occurred.", "request_id": req_id},
+            headers={"X-Request-ID": req_id},
+        )
+
+    duration_ms = round((time.perf_counter() - start) * 1000.0, 2)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers["X-Request-ID"] = req_id
+
+    if request.url.path != "/api/health" or response.status_code >= 400:
+        log_fn = logger.error if response.status_code >= 500 else (logger.warning if response.status_code >= 400 else logger.info)
+        log_fn(
+            f"{request.method} {request.url.path} -> {response.status_code} ({duration_ms}ms)",
+            extra={
+                "fields": {
+                    "event": "http_request",
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status_code": response.status_code,
+                    "duration_ms": duration_ms,
+                    "client_ip": request.client.host if request.client else None,
+                }
+            },
+        )
+    request_id_ctx.reset(token)
     return response
 
 app.include_router(auth.router)

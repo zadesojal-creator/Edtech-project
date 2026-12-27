@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import hashlib
 from io import BytesIO, StringIO
 import json
+from statistics import median
 from typing import Any, Optional
 from xml.sax.saxutils import escape as xml_escape
 import zipfile
@@ -43,6 +44,7 @@ from app.services.analytics.eda_service import compute_historical_placement_eda
 from app.services.gap.analytics import compute_industry_and_cohort_analytics
 from app.services.governance.audit_service import record_governance_event
 from app.services.tnp.dashboard_service import (
+    _extract_numeric_lpa,
     compute_placement_outcomes,
     compute_tnp_dashboard,
 )
@@ -514,6 +516,26 @@ def generate_accreditation_pack(
     placed_stu = eda["funnel"]["unique_students_with_offers"]
     placement_rate_pct = round((placed_stu / total_stu) * 100.0, 2) if total_stu > 0 else None
 
+    accepted_offers = (
+        db.query(PlacementOffer)
+        .filter(
+            PlacementOffer.institution_id == inst_id,
+            PlacementOffer.student_id.in_(student_ids) if student_ids else False,
+            PlacementOffer.offer_status == "ACCEPTED",
+        )
+        .all()
+        if student_ids
+        else []
+    )
+    ctc_values: list[float] = []
+    for off in accepted_offers:
+        parsed_lpa = _extract_numeric_lpa(off.compensation_details)
+        if parsed_lpa is not None:
+            ctc_values.append(parsed_lpa)
+    median_ctc_val: Any = round(median(ctc_values), 2) if ctc_values else "NOT_MEASURABLE"
+    highest_ctc_val: Any = round(max(ctc_values), 2) if ctc_values else "NOT_MEASURABLE"
+    lowest_ctc_val: Any = round(min(ctc_values), 2) if ctc_values else "NOT_MEASURABLE"
+
     data_gaps: list[str] = []
     if total_stu == 0:
         data_gaps.append("INSUFFICIENT_DATA: 0 non-demo active students found in this institution.")
@@ -521,8 +543,14 @@ def generate_accreditation_pack(
         data_gaps.append("No non-mock placement drives recorded.")
     if latest_integrity is None:
         data_gaps.append("Audit hash-chain verification has not yet been executed for this filing.")
-    # Compensation median never guessed
-    data_gaps.append("Median/highest numeric CTC is marked NOT_MEASURABLE unless structured numeric salary data is present on PlacementOffer records.")
+    if not ctc_values:
+        data_gaps.append(
+            "Median/highest numeric CTC is marked NOT_MEASURABLE because no accepted offers contain parseable numeric compensation data."
+        )
+    elif len(ctc_values) < len(accepted_offers):
+        data_gaps.append(
+            f"Compensation stats reflect {len(ctc_values)} of {len(accepted_offers)} accepted offers with parseable numeric CTC values."
+        )
 
     criteria = [
         {
@@ -553,7 +581,11 @@ def generate_accreditation_pack(
                 "unique_placed_students": placed_stu,
                 "placement_rate_pct": placement_rate_pct,
                 "offers_accepted": eda["funnel"]["offers_accepted"],
-                "median_ctc": "NOT_MEASURABLE",
+                "median_ctc": median_ctc_val,
+                "highest_ctc": highest_ctc_val,
+                "lowest_ctc": lowest_ctc_val,
+                "ctc_unit": "LPA" if ctc_values else None,
+                "ctc_sample_size": len(ctc_values),
             },
             "status": "EVIDENCE_AVAILABLE" if total_stu > 0 else "INSUFFICIENT_DATA",
         },
@@ -575,6 +607,9 @@ def generate_accreditation_pack(
         "total_students": total_stu,
         "unique_placed_students": placed_stu,
         "placement_rate_pct": placement_rate_pct,
+        "median_ctc": median_ctc_val,
+        "highest_ctc": highest_ctc_val,
+        "ctc_sample_size": len(ctc_values),
         "verified_skills_count": verified_skills,
         "issued_credentials_count": issued_vcs,
         "audit_integrity": latest_integrity.status if latest_integrity else "NOT_YET_VERIFIED",

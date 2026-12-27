@@ -34,6 +34,12 @@ interface Props {
   studentId?: string;
 }
 
+function getDefaultAcademicYear(): string {
+  const now = new Date();
+  const y = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  return `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
+}
+
 export const ReportsCredentialsPanel: React.FC<Props> = ({ mode, studentId }) => {
   const isAdmin = mode === 'admin';
   const [subTab, setSubTab] = useState<PanelTab>(isAdmin ? 'accreditation' : 'credentials');
@@ -62,7 +68,7 @@ export const ReportsCredentialsPanel: React.FC<Props> = ({ mode, studentId }) =>
 
   // Accreditation pack creation
   const [framework, setFramework] = useState<'NAAC' | 'NBA' | 'NIRF' | 'AICTE'>('NAAC');
-  const [academicYear, setAcademicYear] = useState<string>('2025-26');
+  const [academicYear, setAcademicYear] = useState<string>(getDefaultAcademicYear);
   const [includeSynthetic, setIncludeSynthetic] = useState<boolean>(false);
 
   // Revocation input
@@ -189,7 +195,7 @@ export const ReportsCredentialsPanel: React.FC<Props> = ({ mode, studentId }) =>
         method: 'POST',
         body: JSON.stringify({
           framework,
-          academic_year: academicYear.trim() || '2025-26',
+          academic_year: academicYear.trim() || getDefaultAcademicYear(),
           include_synthetic_demo: includeSynthetic,
         }),
       });

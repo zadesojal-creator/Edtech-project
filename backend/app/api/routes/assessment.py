@@ -27,6 +27,7 @@ from app.schemas.assessment import (
     CodingSubmissionRequest,
     InterviewRespondRequest,
     QuestionBankCreateRequest,
+    QuestionBankGenerateAIRequest,
     QuestionBankUpdateRequest,
     SaveMcqResponseRequest,
 )
@@ -48,6 +49,7 @@ from app.services.assessment.question_bank import (
     compute_content_hash,
     create_question_item,
     ensure_question_bank_seeded,
+    generate_question_draft_with_ai,
     validate_question_payload,
 )
 
@@ -766,6 +768,29 @@ def list_question_bank(
             for item in rows
         ],
     }
+
+
+@router.post("/question-bank/generate-ai")
+def generate_question_bank_draft_ai_endpoint(
+    payload: QuestionBankGenerateAIRequest,
+    _admin: User = Depends(require_roles("tnp_admin")),
+):
+    """Generate an editable AI draft question via Gemini (does NOT save until reviewed)."""
+    try:
+        draft = generate_question_draft_with_ai(
+            question_type=payload.question_type,
+            section_name=payload.section_name,
+            topic=payload.topic,
+            difficulty=payload.difficulty,
+            level=payload.level,
+            skill_names=payload.skill_names,
+            additional_context=payload.additional_context,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"draft": draft}
 
 
 @router.post("/question-bank", status_code=201)

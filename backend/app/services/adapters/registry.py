@@ -51,3 +51,33 @@ def get_default_registry() -> AdapterRegistry:
     ):
         registry.register(adapter_cls)
     return registry
+
+
+def ensure_platform_integrations_seeded(db) -> None:
+    """Idempotently seed core platform_integrations reference rows independent of demo seeding."""
+    from app.models.entities import PlatformIntegration
+
+    registry = get_default_registry()
+    created = False
+    for meta in registry.list_platforms():
+        existing = (
+            db.query(PlatformIntegration)
+            .filter(PlatformIntegration.platform == meta["platform"])
+            .first()
+        )
+        if not existing:
+            db.add(
+                PlatformIntegration(
+                    platform=meta["platform"],
+                    display_name=meta["display_name"],
+                    adapter_name=f"{meta['display_name']}Adapter",
+                    is_enabled=True,
+                    supports_official_api=bool(meta["supports_official_api"]),
+                    supports_ownership_challenge=bool(meta["supports_ownership_challenge"]),
+                    last_api_status="HEALTHY",
+                    failure_count=0,
+                )
+            )
+            created = True
+    if created:
+        db.commit()

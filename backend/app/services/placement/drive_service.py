@@ -440,17 +440,20 @@ def save_drive_document(
     *,
     filename: str,
     mime_type: str,
-    file_bytes: bytes,
+    file_bytes: bytes | None,
     document_type: str = "JOB_DESCRIPTION",
+    storage_backend: str = "database",
+    storage_object_key: str | None = None,
 ) -> PlacementDriveDocument:
     assert_recruiter_company_access(db, actor, drive.company_id, required_perm="can_manage_drives")
-    if len(file_bytes) > 5_242_880:
+    if file_bytes and len(file_bytes) > 5_242_880:
         raise ValueError("Uploaded document exceeds 5 MB limit.")
     doc = PlacementDriveDocument(
         drive_id=drive.id,
         title=filename[:200],
         document_type=document_type.upper(),
-        storage_backend="database",
+        storage_backend=storage_backend,
+        storage_object_key=storage_object_key,
         file_bytes=file_bytes,
         mime_type=mime_type[:120],
         uploaded_by_user_id=actor.id,

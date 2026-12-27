@@ -195,7 +195,7 @@ export function TnpAnnouncementsTab() {
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [targetType, setTargetType] = useState('ALL_STUDENTS');
-  const [batch, setBatch] = useState('2026');
+  const [batch, setBatch] = useState(() => String(new Date().getFullYear()));
   const [branch, setBranch] = useState('CSE');
   const [previewCount, setPreviewCount] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

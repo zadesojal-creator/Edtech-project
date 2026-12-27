@@ -1,8 +1,13 @@
 import csv
 import io
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.orm import Session
+from app.services.skills.storage import (
+    delete_object_bytes,
+    fetch_object_bytes,
+    store_object_bytes,
+)
 
 from app.core.database import get_db
 from app.core.security import enforce_tenant_isolation, require_roles
@@ -568,28 +573,99 @@ async def upload_drive_document(
     raw = await file.read(max_bytes + 1)
     if len(raw) > max_bytes:
         raise HTTPException(status_code=400, detail="Document exceeds 5 MB upload limit.")
+    orig_name = file.filename or "document.pdf"
+    ext = "." + orig_name.rsplit(".", 1)[-1].lower() if "." in orig_name else ".pdf"
+    mime = file.content_type or "application/pdf"
+    storage_backend, storage_object_key, db_bytes = await store_object_bytes(
+        prefix=f"{current_user.institution_id}/drives",
+        owner_id=drive.id,
+        file_extension=ext,
+        mime_type=mime,
+        file_bytes=raw,
+    )
     try:
         doc = save_drive_document(
             db,
             current_user,
             drive,
-            filename=file.filename or "document.pdf",
-            mime_type=file.content_type or "application/pdf",
-            file_bytes=raw,
+            filename=orig_name,
+            mime_type=mime,
+            file_bytes=db_bytes,
             document_type=document_type,
+            storage_backend=storage_backend,
+            storage_object_key=storage_object_key,
         )
     except PermissionError as exc:
+        if storage_backend == "supabase":
+            await delete_object_bytes(storage_backend=storage_backend, storage_object_key=storage_object_key)
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
+        if storage_backend == "supabase":
+            await delete_object_bytes(storage_backend=storage_backend, storage_object_key=storage_object_key)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {
         "document": {
             "id": doc.id,
             "file_name": doc.title,
             "document_type": doc.document_type,
-            "size_bytes": len(doc.file_bytes or b""),
+            "storage_backend": doc.storage_backend,
+            "size_bytes": len(raw),
         }
     }
+
+
+@router.get("/drives/{drive_id}/documents/{doc_id}/download")
+async def download_drive_document(
+    drive_id: str,
+    doc_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("student", "tnp_admin", "recruiter")),
+):
+    drive = _get_drive_or_404(db, drive_id, current_user)
+    doc = (
+        db.query(PlacementDriveDocument)
+        .filter(PlacementDriveDocument.id == doc_id, PlacementDriveDocument.drive_id == drive.id)
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    content = await fetch_object_bytes(
+        storage_backend=doc.storage_backend,
+        storage_object_key=doc.storage_object_key,
+        db_file_bytes=doc.file_bytes,
+    )
+    if content is None:
+        raise HTTPException(status_code=404, detail="Document bytes are unavailable.")
+    safe_name = doc.title.replace('"', "").replace("\n", "").replace("\r", "")
+    return Response(
+        content=content,
+        media_type=doc.mime_type or "application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
+    )
+
+
+@router.delete("/drives/{drive_id}/documents/{doc_id}")
+async def delete_drive_document(
+    drive_id: str,
+    doc_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("tnp_admin", "recruiter")),
+):
+    drive = _get_drive_or_404(db, drive_id, current_user)
+    doc = (
+        db.query(PlacementDriveDocument)
+        .filter(PlacementDriveDocument.id == doc_id, PlacementDriveDocument.drive_id == drive.id)
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    await delete_object_bytes(
+        storage_backend=doc.storage_backend,
+        storage_object_key=doc.storage_object_key,
+    )
+    db.delete(doc)
+    db.commit()
+    return {"status": "deleted", "id": doc_id}
 
 
 # ─────────────────────── 4. STUDENT APPLICATIONS & SHORTLISTING ───────────────────────

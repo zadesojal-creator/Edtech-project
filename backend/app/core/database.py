@@ -17,6 +17,9 @@ def _create_engine():
     connect_args = {}
     if url.startswith("sqlite"):
         connect_args = {"check_same_thread": False}
+    elif "+psycopg" in url and (":6543" in url or "pooler.supabase.com" in url):
+        # Supabase Supavisor Transaction Pooler does not support persistent server-side prepared statements
+        connect_args = {"prepare_threshold": None}
 
     eng = create_engine(
         url,

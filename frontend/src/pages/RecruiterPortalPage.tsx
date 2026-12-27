@@ -235,7 +235,7 @@ export function RecruiterPortalPage({ activeSection = 'recruiter-portal', onNavi
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    {s.department || 'Engineering'} • Class of {s.graduation_year || '2026'}
+                    {s.department || 'Engineering'}{s.graduation_year ? ` • Class of ${s.graduation_year}` : ''}
                   </p>
                 </button>
               );

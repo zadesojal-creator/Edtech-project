@@ -2,7 +2,9 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.core.database import SessionLocal, get_db
+from app.core.config import get_settings
+from app.core.database import SessionLocal, engine, get_db
+from app.core.logging_config import get_recent_runtime_logs
 from app.core.security import enforce_tenant_isolation, require_roles
 from app.models.entities import (
     PlatformIntegration,
@@ -21,13 +23,16 @@ from app.schemas.verification import (
     AdminReviewDecisionRequest,
     ThresholdBulkUpdateRequest,
 )
+from app.services.assessment.code_runner import detect_execution_capability
 from app.services.orchestrator import run_verification_orchestrator
+from app.services.placement.notifications import is_smtp_configured
 from app.services.reports import build_consolidated_student_report, save_consolidated_report
 from app.services.scoring import ensure_default_rules_and_thresholds
 from app.services.showcase import (
     reevaluate_institution_showcase_permissions,
     sync_showcase_permission,
 )
+from app.services.skills.storage import is_supabase_storage_configured
 
 router = APIRouter(prefix="/api/admin/verification", tags=["admin"])
 
@@ -530,3 +535,125 @@ def get_platform_integrations_health(
             for i in items
         ]
     }
+
+
+@router.get("/integrations/live-status")
+def get_live_integrations_status(
+    _user: User = Depends(require_roles("tnp_admin")),
+):
+    """Report live operational status of all real external integrations without exposing secrets."""
+    settings = get_settings()
+    code_cap = detect_execution_capability()
+    smtp_ok = is_smtp_configured()
+    supa_ok = is_supabase_storage_configured()
+    gh_token = bool(settings.GITHUB_TOKEN.strip())
+    kaggle_ok = bool(settings.KAGGLE_USERNAME.strip() and settings.KAGGLE_KEY.strip())
+    adzuna_ok = bool(settings.ADZUNA_APP_ID.strip() and settings.ADZUNA_APP_KEY.strip())
+    gemini_ok = bool(settings.GEMINI_API_KEY.strip())
+    return {
+        "environment": settings.ENVIRONMENT,
+        "services": [
+            {
+                "key": "database",
+                "name": "Database Backend",
+                "connected": True,
+                "mode": engine.dialect.name.upper(),
+                "detail": f"Connected via SQLAlchemy ({engine.dialect.name}).",
+                "required_env": ["DATABASE_URL"],
+            },
+            {
+                "key": "github",
+                "name": "GitHub Official REST API",
+                "connected": gh_token,
+                "mode": "AUTHENTICATED" if gh_token else "ANONYMOUS_RATE_LIMITED",
+                "detail": (
+                    "GITHUB_TOKEN configured (5,000 req/hr quota)."
+                    if gh_token
+                    else "Running unauthenticated (60 req/hr quota); set GITHUB_TOKEN for production."
+                ),
+                "required_env": ["GITHUB_TOKEN"],
+            },
+            {
+                "key": "smtp",
+                "name": "Email Delivery (SMTP)",
+                "connected": smtp_ok,
+                "mode": "SMTP_ACTIVE" if smtp_ok else "IN_APP_ONLY",
+                "detail": (
+                    f"Real email delivery active via {settings.SMTP_HOST}:{settings.SMTP_PORT}."
+                    if smtp_ok
+                    else "In-app notifications active; set SMTP_HOST and SMTP_FROM_EMAIL to send real emails."
+                ),
+                "required_env": ["SMTP_HOST", "SMTP_FROM_EMAIL"],
+            },
+            {
+                "key": "supabase_storage",
+                "name": "Resume Object Storage (Supabase)",
+                "connected": supa_ok,
+                "mode": "SUPABASE_BUCKET" if supa_ok else "DATABASE_FALLBACK",
+                "detail": (
+                    f"Storing resumes in private bucket '{settings.SUPABASE_RESUME_BUCKET}'."
+                    if supa_ok
+                    else "Storing resumes securely in database; set SUPABASE_URL and SUPABASE_SERVICE_KEY for object storage."
+                ),
+                "required_env": ["SUPABASE_URL", "SUPABASE_SERVICE_KEY"],
+            },
+            {
+                "key": "code_execution",
+                "name": "Isolated Code Execution Runner",
+                "connected": bool(code_cap.get("operational")),
+                "mode": code_cap.get("mode", "UNAVAILABLE"),
+                "languages": code_cap.get("languages", []),
+                "detail": code_cap.get("detail", ""),
+                "required_env": ["CODE_EXECUTION_API_URL"],
+            },
+            {
+                "key": "gemini",
+                "name": "Gemini AI Interview Rubric Assist",
+                "connected": gemini_ok,
+                "mode": "GEMINI_ACTIVE" if gemini_ok else "DETERMINISTIC_RUBRIC",
+                "detail": (
+                    f"Gemini rubric validation active ({settings.GEMINI_MODEL})."
+                    if gemini_ok
+                    else "Deterministic 6-criterion rubric engine active; set GEMINI_API_KEY to enable AI assist."
+                ),
+                "required_env": ["GEMINI_API_KEY"],
+            },
+            {
+                "key": "adzuna",
+                "name": "Adzuna Job Demand API",
+                "connected": adzuna_ok,
+                "mode": "LIVE_API" if adzuna_ok else "UNCONFIGURED",
+                "detail": (
+                    f"Live Adzuna job search active ({settings.ADZUNA_COUNTRY.upper()})."
+                    if adzuna_ok
+                    else "Placement Drive & O*NET baselines active; set ADZUNA_APP_ID and ADZUNA_APP_KEY for live external jobs."
+                ),
+                "required_env": ["ADZUNA_APP_ID", "ADZUNA_APP_KEY"],
+            },
+            {
+                "key": "kaggle",
+                "name": "Kaggle Official API",
+                "connected": kaggle_ok,
+                "mode": "LIVE_API" if kaggle_ok else "PUBLIC_CHECK_ONLY",
+                "detail": (
+                    "Kaggle API credentials configured for kernels & datasets."
+                    if kaggle_ok
+                    else "Public reachability & authorized exports active; set KAGGLE_USERNAME and KAGGLE_KEY for API verification."
+                ),
+                "required_env": ["KAGGLE_USERNAME", "KAGGLE_KEY"],
+            },
+        ],
+    }
+
+
+@router.get("/logs/runtime")
+def get_runtime_logs(
+    level: str | None = Query(default=None),
+    event: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+    _user: User = Depends(require_roles("tnp_admin")),
+):
+    """Return recent structured JSON runtime/request/auth/error logs (secrets redacted)."""
+    items = get_recent_runtime_logs(level=level, event=event, search=search, limit=limit)
+    return {"logs": items, "count": len(items)}

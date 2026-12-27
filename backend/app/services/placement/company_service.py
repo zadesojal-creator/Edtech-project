@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import secrets
 from typing import Any
+from urllib.parse import urlencode
 
 from sqlalchemy.orm import Session
 
-from app.core.security import hash_password
+from app.core.config import get_settings
+from app.core.security import create_password_reset_token, hash_password
 from app.models.drive_management_models import (
     CompanyContact,
     CompanyRecruiterMembership,
@@ -16,6 +19,7 @@ from app.models.drive_management_models import (
 from app.models.eligibility_models import PlacementDrive
 from app.models.entities import User
 from app.models.gap_models import Company
+from app.services.placement.notifications import is_smtp_configured, send_smtp_email
 from app.services.skills.project_analyzer import sanitize_optional_url
 
 
@@ -176,7 +180,7 @@ def invite_recruiter_for_company(
     *,
     email: str,
     full_name: str,
-    password: str,
+    password: str | None = None,
     company_id: str,
     title: str | None = None,
     phone: str | None = None,
@@ -192,21 +196,24 @@ def invite_recruiter_for_company(
 
     norm_email = email.strip().lower()
     user = db.query(User).filter(User.email == norm_email).first()
+    created_new_user = False
     if user:
         if user.institution_id != admin.institution_id or user.role != "recruiter":
             raise ValueError("Email already belongs to a non-recruiter or different-institution user.")
     else:
+        initial_password = password if password else secrets.token_urlsafe(24)
         user = User(
             institution_id=admin.institution_id,
             email=norm_email,
             full_name=full_name.strip(),
-            password_hash=hash_password(password),
+            password_hash=hash_password(initial_password),
             role="recruiter",
             is_synthetic_demo=False,
             is_active=True,
         )
         db.add(user)
         db.flush()
+        created_new_user = True
 
     acc = db.query(RecruiterAccount).filter(RecruiterAccount.user_id == user.id).first()
     if not acc:
@@ -263,6 +270,34 @@ def invite_recruiter_for_company(
         )
     )
     db.commit()
+
+    email_delivery = "SKIPPED_NO_PROVIDER"
+    if is_smtp_configured():
+        settings = get_settings()
+        frontend_base = (settings.FRONTEND_URL or "http://localhost:5173").rstrip("/")
+        if created_new_user and not password:
+            setup_tok = create_password_reset_token(user.id, user.email, user.password_hash)
+            setup_link = f"{frontend_base}/?{urlencode({'reset_token': setup_tok})}"
+            body = (
+                f"Hello {user.full_name},\n\n"
+                f"You have been invited as a Recruiter for {comp.name} on SkillBridge AI.\n\n"
+                f"Set your password and activate your account here:\n{setup_link}\n\n"
+                f"Or enter this setup code on the Reset Password screen:\n{setup_tok}\n"
+            )
+        else:
+            body = (
+                f"Hello {user.full_name},\n\n"
+                f"You have been granted Recruiter access for {comp.name} on SkillBridge AI.\n\n"
+                f"Sign in at: {frontend_base}\n"
+                f"Email: {user.email}\n"
+            )
+        ok, _ = send_smtp_email(
+            to_email=user.email,
+            subject=f"SkillBridge AI – Recruiter Invitation for {comp.name}",
+            body_text=body,
+        )
+        email_delivery = "DELIVERED" if ok else "FAILED"
+
     return {
         "user_id": user.id,
         "email": user.email,
@@ -270,6 +305,7 @@ def invite_recruiter_for_company(
         "company_id": comp.id,
         "company_name": comp.name,
         "membership_id": membership.id,
+        "invitation_email_status": email_delivery,
         "permissions": {
             "can_manage_drives": membership.can_manage_drives,
             "can_shortlist": membership.can_shortlist,

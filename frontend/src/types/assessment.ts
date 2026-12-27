@@ -11,6 +11,7 @@ export interface AssessmentCatalogItem {
 export interface ExecutionCapability {
   operational: boolean;
   mode: string;
+  languages?: string[];
   detail: string;
 }
 

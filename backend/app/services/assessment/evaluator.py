@@ -548,10 +548,15 @@ async def _optional_gemini_rubric_assist(
         f"Expected technical concepts: {question.expected_concepts}\n"
         f"Candidate answer: {response_text[:3000]}"
     )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={settings.GEMINI_API_KEY}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent"
+    headers = {"x-goog-api-key": settings.GEMINI_API_KEY.strip(), "Content-Type": "application/json"}
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            resp = await client.post(url, json={"contents": [{"parts": [{"text": prompt}]}]})
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            resp = await client.post(
+                url,
+                headers=headers,
+                json={"contents": [{"parts": [{"text": prompt}]}]},
+            )
             if resp.status_code != 200:
                 return None
             raw = resp.json()["candidates"][0]["content"]["parts"][0]["text"]

@@ -21,6 +21,13 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = "dev-only-change-in-production-skillbridge-secret-key-2026"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
+    PASSWORD_RESET_EXPIRE_MINUTES: int = 15
+    FRONTEND_URL: str = "http://localhost:5173"
+
+    # Structured Logging
+    LOG_LEVEL: str = "INFO"
+    LOG_FORMAT: str = "json"  # json | text
+    LOG_FILE_PATH: str = ""  # Optional rotating log file path (e.g., logs/skillbridge.log)
 
     # CORS
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174"
@@ -30,9 +37,20 @@ class Settings(BaseSettings):
     KAGGLE_USERNAME: str = ""
     KAGGLE_KEY: str = ""
     GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     ADZUNA_APP_ID: str = ""
     ADZUNA_APP_KEY: str = ""
     ADZUNA_COUNTRY: str = "in"
+
+    # Optional SMTP email delivery configuration (never exposed to frontend)
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = ""
+    SMTP_USE_TLS: bool = True
+    SMTP_USE_SSL: bool = False
+    SMTP_TIMEOUT_SECONDS: float = 10.0
 
     # Verification runtime limits (free-tier friendly)
     MAX_CONCURRENT_VERIFICATIONS: int = 4

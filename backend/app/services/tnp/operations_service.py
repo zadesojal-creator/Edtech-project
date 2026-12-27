@@ -173,12 +173,15 @@ def send_bulk_announcement(
         target_criteria=target_criteria or {},
         recipient_count=len(recipients),
         delivered_in_app_count=0,
-        email_status_summary="SKIPPED_NO_PROVIDER",
+        email_status_summary="PENDING",
     )
     db.add(ann)
     db.flush()
 
     delivered = 0
+    email_delivered = 0
+    email_failed = 0
+    email_skipped = 0
     for stu in recipients:
         notif = dispatch_notification(
             db,
@@ -196,6 +199,12 @@ def send_bulk_announcement(
         email_st = next((l.status for l in logs if l.channel == "EMAIL"), "SKIPPED_NO_PROVIDER")
         if in_app_st == "DELIVERED":
             delivered += 1
+        if email_st == "DELIVERED":
+            email_delivered += 1
+        elif email_st == "FAILED":
+            email_failed += 1
+        else:
+            email_skipped += 1
         db.add(
             TnpAnnouncementRecipient(
                 announcement_id=ann.id,
@@ -206,6 +215,18 @@ def send_bulk_announcement(
             )
         )
     ann.delivered_in_app_count = delivered
+    if not recipients:
+        ann.email_status_summary = "NO_RECIPIENTS"
+    elif email_delivered == len(recipients):
+        ann.email_status_summary = "DELIVERED"
+    elif email_delivered > 0 and email_failed > 0:
+        ann.email_status_summary = f"PARTIAL ({email_delivered} sent, {email_failed} failed)"
+    elif email_delivered > 0:
+        ann.email_status_summary = f"PARTIAL ({email_delivered} sent, {email_skipped} skipped)"
+    elif email_failed > 0:
+        ann.email_status_summary = "FAILED"
+    else:
+        ann.email_status_summary = "SKIPPED_NO_PROVIDER"
     log_tnp_activity(
         db,
         admin=admin,

@@ -120,6 +120,31 @@ interface IntegrationItem {
   last_checked_at: string | null;
 }
 
+interface LiveServiceStatus {
+  key: string;
+  name: string;
+  connected: boolean;
+  mode: string;
+  languages?: string[];
+  detail: string;
+  required_env: string[];
+}
+
+interface RuntimeLogEntry {
+  timestamp: string;
+  level: string;
+  logger: string;
+  message: string;
+  request_id?: string;
+  event?: string;
+  method?: string;
+  path?: string;
+  status_code?: number;
+  duration_ms?: number;
+  user_id?: string;
+  error_type?: string;
+}
+
 type AdminTab =
   | 'tnp-overview'
   | 'tnp-students'
@@ -180,6 +205,10 @@ export function AdminDashboardPage({ activeSection }: { activeSection?: NavTab }
   const [thresholds, setThresholds] = useState<ThresholdConfig[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [integrations, setIntegrations] = useState<IntegrationItem[]>([]);
+  const [liveServices, setLiveServices] = useState<LiveServiceStatus[]>([]);
+  const [runtimeLogs, setRuntimeLogs] = useState<RuntimeLogEntry[]>([]);
+  const [logLevelFilter, setLogLevelFilter] = useState<string>('ALL');
+  const [logSearch, setLogSearch] = useState<string>('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [platformFilter, setPlatformFilter] = useState('');
@@ -205,18 +234,22 @@ export function AdminDashboardPage({ activeSection }: { activeSection?: NavTab }
       if (statusFilter) qs.set('status', statusFilter);
       if (platformFilter) qs.set('platform', platformFilter);
 
-      const [recRes, revRes, thrRes, logRes, intRes] = await Promise.all([
+      const [recRes, revRes, thrRes, logRes, intRes, liveRes, rtRes] = await Promise.all([
         apiRequest<{ records: AdminRecord[] }>(`/api/admin/verification/records?${qs.toString()}`),
         apiRequest<{ reviews: ReviewItem[] }>('/api/admin/verification/reviews'),
         apiRequest<{ thresholds: ThresholdConfig[] }>('/api/admin/verification/thresholds'),
         apiRequest<{ logs: AuditLogItem[] }>('/api/admin/verification/audit-logs'),
         apiRequest<{ integrations: IntegrationItem[] }>('/api/admin/verification/integrations'),
+        apiRequest<{ services: LiveServiceStatus[] }>('/api/admin/verification/integrations/live-status'),
+        apiRequest<{ logs: RuntimeLogEntry[] }>('/api/admin/verification/logs/runtime?limit=150'),
       ]);
       setRecords(recRes.records);
       setReviews(revRes.reviews);
       setThresholds(thrRes.thresholds);
       setAuditLogs(logRes.logs);
       setIntegrations(intRes.integrations);
+      setLiveServices(liveRes.services || []);
+      setRuntimeLogs(rtRes.logs || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load admin console.');
     }
@@ -709,34 +742,171 @@ export function AdminDashboardPage({ activeSection }: { activeSection?: NavTab }
         </div>
       )}
 
-      {/* Tab 5: API Health */}
+      {/* Tab 5: API Health & Live Integrations */}
       {tab === 'health' && (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {integrations.map((integ) => (
-            <div key={integ.platform} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2">
-              <div className="flex items-center justify-between">
-                <PlatformBadge platform={integ.platform} />
-                <span
-                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                    integ.last_api_status === 'HEALTHY'
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'bg-rose-50 text-rose-700'
-                  }`}
-                >
-                  {integ.last_api_status}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500">
-                Official API: {integ.supports_official_api ? 'Yes' : 'No (Authorized Evidence)'}
-              </p>
-              <p className="text-xs text-slate-500">Failures recorded: {integ.failure_count}</p>
-              {integ.last_error_message && (
-                <p className="text-[11px] text-rose-600 bg-rose-50 p-2 rounded-lg">
-                  {integ.last_error_message}
-                </p>
-              )}
+        <div className="space-y-6">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 mb-3">Live External Services & Real Runtime Integrations</h3>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {liveServices.map((svc) => (
+                <div key={svc.key} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-bold text-slate-900">{svc.name}</p>
+                    <span
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${
+                        svc.connected
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-amber-50 text-amber-700'
+                      }`}
+                    >
+                      {svc.mode}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">{svc.detail}</p>
+                  {!svc.connected && svc.required_env.length > 0 && (
+                    <p className="text-[10px] font-mono text-slate-500 bg-slate-50 px-2 py-1 rounded">
+                      Env: {svc.required_env.join(', ')}
+                    </p>
+                  )}
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
+
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 mb-3">Platform Verification Adapters</h3>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {integrations.map((integ) => (
+                <div key={integ.platform} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2">
+                  <div className="flex items-center justify-between">
+                    <PlatformBadge platform={integ.platform} />
+                    <span
+                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                        integ.last_api_status === 'HEALTHY'
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-rose-50 text-rose-700'
+                      }`}
+                    >
+                      {integ.last_api_status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Official API: {integ.supports_official_api ? 'Yes' : 'No (Authorized Evidence)'}
+                  </p>
+                  <p className="text-xs text-slate-500">Failures recorded: {integ.failure_count}</p>
+                  {integ.last_error_message && (
+                    <p className="text-[11px] text-rose-600 bg-rose-50 p-2 rounded-lg">
+                      {integ.last_error_message}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Live System, Request &amp; Auth Logs</h3>
+                <p className="text-[11px] text-slate-500">
+                  Structured JSON logs with automatic secret redaction and X-Request-ID correlation (in-memory ring buffer).
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={logLevelFilter}
+                  onChange={(e) => setLogLevelFilter(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white font-semibold"
+                >
+                  <option value="ALL">All Levels</option>
+                  <option value="INFO">INFO</option>
+                  <option value="WARNING">WARNING</option>
+                  <option value="ERROR">ERROR</option>
+                </select>
+                <input
+                  type="text"
+                  value={logSearch}
+                  onChange={(e) => setLogSearch(e.target.value)}
+                  placeholder="Filter path, event, request_id..."
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs w-52"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const q = new URLSearchParams({ limit: '150' });
+                      if (logLevelFilter !== 'ALL') q.set('level', logLevelFilter);
+                      if (logSearch.trim()) q.set('search', logSearch.trim());
+                      const rt = await apiRequest<{ logs: RuntimeLogEntry[] }>(
+                        `/api/admin/verification/logs/runtime?${q.toString()}`
+                      );
+                      setRuntimeLogs(rt.logs || []);
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Failed to refresh runtime logs.');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Refresh
+                </button>
+              </div>
+            </div>
+            <div className="overflow-x-auto max-h-96 overflow-y-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left text-[11px]">
+                <thead className="bg-slate-50 text-slate-600 sticky top-0">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">Timestamp (UTC)</th>
+                    <th className="px-3 py-2 font-semibold">Level</th>
+                    <th className="px-3 py-2 font-semibold">Event / Logger</th>
+                    <th className="px-3 py-2 font-semibold">Message</th>
+                    <th className="px-3 py-2 font-semibold">Latency</th>
+                    <th className="px-3 py-2 font-semibold">Request ID</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-mono">
+                  {runtimeLogs
+                    .filter((l) => logLevelFilter === 'ALL' || l.level === logLevelFilter)
+                    .filter((l) => {
+                      const s = logSearch.trim().toLowerCase();
+                      if (!s) return true;
+                      return `${l.event || ''} ${l.message} ${l.path || ''} ${l.request_id || ''} ${l.logger}`
+                        .toLowerCase()
+                        .includes(s);
+                    })
+                    .map((entry, idx) => (
+                      <tr key={`${entry.request_id || 'log'}-${idx}`} className="hover:bg-slate-50">
+                        <td className="px-3 py-1.5 text-slate-500 whitespace-nowrap">
+                          {entry.timestamp.replace('T', ' ').slice(0, 19)}
+                        </td>
+                        <td className="px-3 py-1.5">
+                          <span
+                            className={`px-1.5 py-0.5 rounded font-semibold ${
+                              entry.level === 'ERROR'
+                                ? 'bg-rose-100 text-rose-700'
+                                : entry.level === 'WARNING'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-emerald-50 text-emerald-700'
+                            }`}
+                          >
+                            {entry.level}
+                          </span>
+                        </td>
+                        <td className="px-3 py-1.5 text-indigo-700 whitespace-nowrap">
+                          {entry.event || entry.logger}
+                        </td>
+                        <td className="px-3 py-1.5 text-slate-800">{entry.message}</td>
+                        <td className="px-3 py-1.5 text-slate-500 whitespace-nowrap">
+                          {entry.duration_ms !== undefined ? `${entry.duration_ms}ms` : '—'}
+                        </td>
+                        <td className="px-3 py-1.5 text-slate-400 whitespace-nowrap">
+                          {entry.request_id ? entry.request_id.slice(0, 8) : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
 

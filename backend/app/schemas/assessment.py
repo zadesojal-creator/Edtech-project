@@ -43,6 +43,16 @@ class QuestionBankCreateRequest(BaseModel):
     validation_status: str = Field(default="VALIDATED")
 
 
+class QuestionBankGenerateAIRequest(BaseModel):
+    question_type: str = Field(default="SKILL_MCQ", description="APTITUDE_MCQ | SKILL_MCQ | INTERVIEW_PROMPT")
+    section_name: str = Field(default="Technical Assessment", min_length=2, max_length=80)
+    topic: str = Field(min_length=2, max_length=120)
+    difficulty: str = Field(default="MEDIUM", description="EASY | MEDIUM | HARD")
+    level: str = Field(default="Campus Placement", min_length=2, max_length=60)
+    skill_names: list[str] = Field(default_factory=list)
+    additional_context: str | None = Field(default=None, max_length=500)
+
+
 class QuestionBankUpdateRequest(BaseModel):
     question_text: str | None = Field(default=None, min_length=10, max_length=4000)
     section_name: str | None = Field(default=None, max_length=80)

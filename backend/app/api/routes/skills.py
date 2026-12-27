@@ -50,6 +50,11 @@ from app.services.skills.resume_parser import (
     ResumeValidationError,
     parse_resume_document,
 )
+from app.services.skills.storage import (
+    delete_resume_bytes,
+    fetch_resume_bytes,
+    store_resume_bytes,
+)
 
 router = APIRouter(prefix="/api/skills", tags=["skills"])
 
@@ -365,6 +370,14 @@ async def upload_and_parse_resume(
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Failed to parse resume document: {exc}") from exc
 
+    storage_backend, storage_object_key, db_file_bytes = await store_resume_bytes(
+        institution_id=current_user.institution_id,
+        student_id=current_user.id,
+        file_extension=parsed["file_extension"],
+        mime_type=parsed["mime_type"],
+        file_bytes=raw_bytes,
+    )
+
     resume = StudentResume(
         institution_id=current_user.institution_id,
         student_id=current_user.id,
@@ -373,8 +386,9 @@ async def upload_and_parse_resume(
         file_extension=parsed["file_extension"],
         file_size_bytes=parsed["file_size_bytes"],
         sha256_hash=parsed["sha256_hash"],
-        storage_backend="database",
-        file_bytes=raw_bytes,
+        storage_backend=storage_backend,
+        storage_object_key=storage_object_key,
+        file_bytes=db_file_bytes,
         parsing_status="PARSED",
         extracted_text_excerpt=parsed["text_excerpt"],
         parsed_payload=parsed,
@@ -398,9 +412,37 @@ async def upload_and_parse_resume(
     return {
         "resume_id": resume.id,
         "original_filename": resume.original_filename,
+        "storage_backend": resume.storage_backend,
         "parsing_status": resume.parsing_status,
         "parsed_payload": resume.parsed_payload,
     }
+
+
+@router.get("/resume/{resume_id}/download")
+async def download_resume_file(
+    resume_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("student", "tnp_admin")),
+):
+    resume = db.query(StudentResume).filter(StudentResume.id == resume_id, StudentResume.is_revoked.is_(False)).first()
+    if not resume:
+        raise HTTPException(status_code=404, detail="Resume not found.")
+    enforce_tenant_isolation(current_user.institution_id, resume.institution_id)
+    if current_user.role == "student" and resume.student_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied to another student's resume.")
+    content = await fetch_resume_bytes(
+        storage_backend=resume.storage_backend,
+        storage_object_key=resume.storage_object_key,
+        db_file_bytes=resume.file_bytes,
+    )
+    if content is None:
+        raise HTTPException(status_code=404, detail="Resume file content is no longer available.")
+    safe_name = resume.original_filename.replace('"', "").replace("\n", "").replace("\r", "")
+    return Response(
+        content=content,
+        media_type=resume.mime_type or "application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
+    )
 
 
 @router.get("/resume/{resume_id}")
@@ -465,7 +507,7 @@ def confirm_parsed_resume(
 
 
 @router.delete("/resume/{resume_id}")
-def revoke_and_delete_resume(
+async def revoke_and_delete_resume(
     resume_id: str,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("student")),
@@ -474,8 +516,13 @@ def revoke_and_delete_resume(
     if not resume:
         raise HTTPException(status_code=404, detail="Resume not found.")
 
+    await delete_resume_bytes(
+        storage_backend=resume.storage_backend,
+        storage_object_key=resume.storage_object_key,
+    )
     resume.is_revoked = True
     resume.file_bytes = None
+    resume.storage_object_key = None
     db.query(SkillEvidence).filter(
         SkillEvidence.student_id == current_user.id,
         SkillEvidence.evidence_reference == f"resume:{resume.id}",

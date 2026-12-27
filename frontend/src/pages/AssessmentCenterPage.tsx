@@ -51,6 +51,7 @@ export function AssessmentCenterPage({ onRefreshSkillProfile }: AssessmentCenter
 
   // Coding editor state
   const [activeProblemIdx, setActiveProblemIdx] = useState(0);
+  const [codeLanguage, setCodeLanguage] = useState<string>('cpp');
   const [codeDrafts, setCodeDrafts] = useState<Record<string, string>>({});
   const [latestRun, setLatestRun] = useState<CodingSubmissionItem | null>(null);
 
@@ -114,7 +115,9 @@ export function AssessmentCenterPage({ onRefreshSkillProfile }: AssessmentCenter
     if (attempt.coding_problems) {
       const drafts: Record<string, string> = {};
       attempt.coding_problems.forEach((p) => {
-        drafts[p.problem_id] = p.starter_code?.cpp || '';
+        drafts[`${p.problem_id}:cpp`] = p.starter_code?.cpp || '';
+        drafts[`${p.problem_id}:python`] = p.starter_code?.python || '';
+        drafts[`${p.problem_id}:javascript`] = p.starter_code?.javascript || '';
       });
       setCodeDrafts(drafts);
     }
@@ -201,7 +204,8 @@ export function AssessmentCenterPage({ onRefreshSkillProfile }: AssessmentCenter
 
   async function handleRunCoding(problemId: string, isSampleRun: boolean) {
     if (!currentAttempt) return;
-    const code = codeDrafts[problemId] || '';
+    const draftKey = `${problemId}:${codeLanguage}`;
+    const code = codeDrafts[draftKey] || codeDrafts[problemId] || '';
     if (!code.trim()) {
       setError('Source code cannot be empty.');
       return;
@@ -218,7 +222,7 @@ export function AssessmentCenterPage({ onRefreshSkillProfile }: AssessmentCenter
         method: 'POST',
         body: JSON.stringify({
           problem_id: problemId,
-          language: 'cpp',
+          language: codeLanguage,
           source_code: code,
           is_sample_run: isSampleRun,
         }),
@@ -723,17 +727,37 @@ export function AssessmentCenterPage({ onRefreshSkillProfile }: AssessmentCenter
                   </div>
                 </div>
 
-                {/* C++ Editor & Execution Panel */}
+                {/* Multi-Language Editor & Execution Panel */}
                 <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 flex flex-col">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                      <Terminal className="w-4 h-4 text-indigo-600" />
-                      C++17 Editor ({currentAttempt.execution_capability?.mode})
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                        <Terminal className="w-4 h-4 text-indigo-600" />
+                        Code Editor ({currentAttempt.execution_capability?.mode})
+                      </span>
+                      <select
+                        value={codeLanguage}
+                        onChange={(e) => setCodeLanguage(e.target.value)}
+                        className="px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold text-xs"
+                      >
+                        {(currentAttempt.execution_capability?.languages || ['cpp', 'python', 'javascript']).map(
+                          (lang) => (
+                            <option key={lang} value={lang}>
+                              {lang === 'cpp' ? 'C++17' : lang === 'python' ? 'Python 3' : 'JavaScript (Node)'}
+                            </option>
+                          )
+                        )}
+                      </select>
+                    </div>
                     <button
                       type="button"
                       onClick={() =>
-                        setCodeDrafts((d) => ({ ...d, [prob.problem_id]: prob.starter_code?.cpp || '' }))
+                        setCodeDrafts((d) => ({
+                          ...d,
+                          [`${prob.problem_id}:${codeLanguage}`]:
+                            prob.starter_code?.[codeLanguage] ||
+                            (codeLanguage === 'cpp' ? prob.starter_code?.cpp || '' : ''),
+                        }))
                       }
                       className="text-slate-500 hover:text-slate-800 underline"
                     >
@@ -742,8 +766,17 @@ export function AssessmentCenterPage({ onRefreshSkillProfile }: AssessmentCenter
                   </div>
 
                   <textarea
-                    value={codeDrafts[prob.problem_id] ?? prob.starter_code?.cpp ?? ''}
-                    onChange={(e) => setCodeDrafts((d) => ({ ...d, [prob.problem_id]: e.target.value }))}
+                    value={
+                      codeDrafts[`${prob.problem_id}:${codeLanguage}`] ??
+                      prob.starter_code?.[codeLanguage] ??
+                      ''
+                    }
+                    onChange={(e) =>
+                      setCodeDrafts((d) => ({
+                        ...d,
+                        [`${prob.problem_id}:${codeLanguage}`]: e.target.value,
+                      }))
+                    }
                     spellCheck={false}
                     className="w-full h-72 p-3 rounded-xl border border-slate-300 bg-slate-950 text-emerald-300 font-mono text-xs leading-relaxed"
                   />
@@ -765,7 +798,9 @@ export function AssessmentCenterPage({ onRefreshSkillProfile }: AssessmentCenter
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
                     >
                       <Send className="w-3.5 h-3.5" />
-                      {busy === 'code-submit' ? 'Compiling & Judging...' : 'Submit C++ Solution'}
+                      {busy === 'code-submit'
+                        ? 'Executing & Judging...'
+                        : `Submit ${codeLanguage === 'cpp' ? 'C++' : codeLanguage === 'python' ? 'Python' : 'JS'} Solution`}
                     </button>
                   </div>
 
@@ -935,7 +970,7 @@ export function AssessmentCenterPage({ onRefreshSkillProfile }: AssessmentCenter
             Assessment & Mock Interview Agent
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Personalized Aptitude (30Q), isolated C++ Coding (2 problems), Technical Mock Interview (/10), and Gap-targeted evaluations.
+            Personalized Aptitude (30Q), multi-language Coding (C++17 / Python 3 / JavaScript), Technical Mock Interview (/10), and Gap-targeted evaluations.
           </p>
         </div>
         <button

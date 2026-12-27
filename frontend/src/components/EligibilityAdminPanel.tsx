@@ -32,7 +32,7 @@ export function EligibilityAdminPanel() {
   const [minCgpa, setMinCgpa] = useState('7.0');
   const [maxBacklogs, setMaxBacklogs] = useState('0');
   const [branches, setBranches] = useState('Computer Science & Engineering, CSE');
-  const [gradYear, setGradYear] = useState('2026');
+  const [gradYear, setGradYear] = useState(() => String(new Date().getFullYear()));
   const [reqSkills, setReqSkills] = useState('Python, SQL');
   const [minCoding, setMinCoding] = useState('');
   const [previewMsg, setPreviewMsg] = useState<string | null>(null);

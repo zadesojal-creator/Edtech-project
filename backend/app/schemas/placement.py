@@ -44,7 +44,7 @@ class CompanyVerifyToggleRequest(BaseModel):
 class RecruiterInviteRequest(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=160)
-    password: str = Field(min_length=8, max_length=128)
+    password: str | None = Field(default=None, min_length=8, max_length=128)
     company_id: str
     title: str | None = Field(default=None, max_length=120)
     phone: str | None = Field(default=None, max_length=40)
